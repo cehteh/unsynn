@@ -8,8 +8,8 @@
 pub use proc_macro2::Delimiter;
 
 use crate::{
-    private, Cons, EndOfStream, Error, Group, Parse, Parser, Result, ToTokens, TokenIter,
-    TokenStream, TokenTree,
+    private, Cons, EndOfStream, Error, Group, IntoCountingIterator, Parse, Parser, Result,
+    ToTokens, TokenIter, TokenStream, TokenTree,
 };
 
 macro_rules! make_group {
@@ -121,7 +121,7 @@ impl<C> GroupContaining<C> {
 impl<C: Parse> Parser for GroupContaining<C> {
     fn parser(tokens: &mut TokenIter) -> Result<Self> {
         let group = Group::parser(tokens)?;
-        let mut c_iter = group.stream().into_iter();
+        let mut c_iter = group.stream().into_counting_iter();
         let content = C::parser(&mut c_iter)?;
         EndOfStream::parser(&mut c_iter)?;
         Ok(Self {
@@ -197,7 +197,7 @@ macro_rules! make_group_containing {
                     match tokens.next() {
                         Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::$delimiter => {
                             Ok(Self{
-                                content: Cons::<C, EndOfStream>::parser(&mut group.stream().into_iter())?.first}
+                                content: Cons::<C, EndOfStream>::parser(&mut group.stream().into_counting_iter())?.first}
                             )
                         }
                         Some(other) => Error::unexpected_token(other),

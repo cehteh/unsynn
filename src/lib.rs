@@ -12,7 +12,7 @@
 
 /// Type alias for the iterator type we use for parsing. This Iterator is Clone and produces
 /// `&TokenTree`.
-pub type TokenIter = <TokenStream as IntoIterator>::IntoIter;
+pub type TokenIter = CountingIterator<<TokenStream as IntoIterator>::IntoIter>;
 
 /// The `Parser` trait that must be implemented by anything we want to parse. We are parsing
 /// over a [`TokenIter`] ([`proc_macro2::TokenStream`] iterator).
@@ -153,7 +153,7 @@ pub trait ToTokens {
     /// Convert `&self` into a [`TokenIter`] object.
     // This is mostly used in the test suite to replace the quote! macro
     fn to_token_iter(&self) -> TokenIter {
-        self.to_token_stream().into_iter()
+        self.to_token_stream().into_counting_iter()
     }
 
     /// Convert `&self` into a [`String`] object.  This is mostly used in the test suite to
@@ -226,14 +226,17 @@ pub trait Transaction: Clone {
     /// is returned.
     fn transaction<R>(&mut self, f: impl FnOnce(&mut Self) -> Result<R>) -> Result<R> {
         let mut ttokens = self.clone();
-        f(&mut ttokens).and_then(|result| {
+        f(&mut ttokens).map(|result| {
             *self = ttokens;
-            Ok(result)
+            result
         })
     }
 }
 
 impl Transaction for TokenIter {}
+
+mod counting_iter;
+pub use counting_iter::*;
 
 // Result and error type
 mod error;
