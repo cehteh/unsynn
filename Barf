@@ -1,0 +1,44 @@
+#!/bash
+#shellcheck disable=SC2016
+
+#
+# This is the default Barf rule file shipped with bar.
+# It enables almost all bells and whistles here and implements some opinionated defaults.
+# Please customize it for your project.
+#
+
+rule lint tests doc audit bench build
+# tag test_expensive
+
+#rule pre-commit: MAIN
+
+# called by githook), create temporary testdir and run the main rule there
+rule SETUP: 'called_as? pre-commit' testdir_enter
+rule SETUP: 'called_as? pre-merge-commit' testdir_enter
+rule SETUP: 'called_as? prepare-commit-msg' testdir_enter
+rule SETUP: 'called_as? commit-msg' testdir_enter
+
+rule test_staged: testdir_enter lint
+
+rule activate: \
+     'githook_enable~ pre-commit'\
+     'githook_enable~ pre-merge-commit'\
+     'githook_enable~ prepare-commit-msg'\
+     'githook_enable~ commit-msg'
+
+
+# for debugging
+rule --debug: -- '
+     BAR_VERBOSITY_LEVEL=5
+     rule_eval "${RULE_ARGS[@]:-MAIN}"
+'
+
+rule --trace: -- '
+     BAR_VERBOSITY_LEVEL=6
+     rule_eval "${RULE_ARGS[@]:-MAIN}"
+'
+
+rule --verbose: -- '
+     BAR_VERBOSITY_LEVEL+=1
+     rule_eval "${RULE_ARGS[@]:-MAIN}"
+'
