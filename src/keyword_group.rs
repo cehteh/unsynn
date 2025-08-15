@@ -96,10 +96,8 @@ pub fn create_matchfn(group: &'static KeywordGroup) -> Box<dyn Fn(&str) -> bool 
 
         // optimization for exactly one string
         1 => {
-            let Some(s) = group.iter().next() else {
-                // we just determined that we have length 1
-                panic!()
-            };
+            // we just determined that we have length 1
+            let s = group.iter().next().unwrap();
             Box::new(move |this| this == s)
         }
 
