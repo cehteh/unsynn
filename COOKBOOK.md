@@ -322,7 +322,7 @@ things in the unstable category below will move up to stable.
 
 ### Stable
 
- * Operator name definitions in operator::names  
+ * Operator name definitions in `operator::names`  
    These follow common (rust) naming, if not this will be fixed, otherwise you can rely on
    these to be stable.
  * Functionality  
@@ -343,7 +343,7 @@ things in the unstable category below will move up to stable.
    wrapped as `Rc<Vec<T>>` etc. The `TokenIter` representation will likely change in future as
    well.
  * traits  
-   Currently there are the main traits Parse, Parser, IParse and ToTokens. In future these may
+   Currently there are the main traits `Parse`, `Parser`, `IParse` and `ToTokens`. In future these may
    become refactored and split into smaller traits and some more may be added. This will then
    require some changes for the user. The existing functionality will be preserved nevertheless.
  * trait bounds  

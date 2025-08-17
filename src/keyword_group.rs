@@ -97,6 +97,7 @@ pub fn create_matchfn(group: &'static KeywordGroup) -> Box<dyn Fn(&str) -> bool 
         // optimization for exactly one string
         1 => {
             // we just determined that we have length 1
+            #[allow(clippy::unwrap_used)]
             let s = group.iter().next().unwrap();
             Box::new(move |this| this == s)
         }

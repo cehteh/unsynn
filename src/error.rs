@@ -159,7 +159,7 @@ impl Error {
     /// Returns a iterator to the tokens after the error
     #[must_use]
     #[allow(clippy::missing_panics_doc)]
-    pub fn tokens_after(&self) -> TokenIter {
+    pub fn tokens_after(&self) -> TokenIter<'_> {
         let mut tokens =
             TokenIter::new(self.after.clone().unwrap_or(TokenStream::new().into_iter()));
         tokens.add((self.pos + 1).try_into().expect("to many tokens"));

@@ -6,11 +6,11 @@ are found then it is time for a 1.0.0 release.
 
 ## Planned/Ideas
 
-* can we add prettyprint for tokens_to_string?
+* can we add prettyprint for `tokens_to_string`?
   this needs a threadlocal storing some context (indent level, indent by (str of spaces), prettyprint flag)
-* make proc_macro2 optional with a feature flag  
+* make `proc_macro2` optional with a feature flag  
   this would disable parsing &str and related API's and most of the test suite. But should be
-  sufficient for writing lean proc_macro parsers.
+  sufficient for writing lean `proc_macro` parsers.
 * `Enclosed<Begin, Content, End>` like `Cons<Begin, Cons<Except<End>, Content>, End>>`
 * TODO: which types can implement default? ... keywords, make a `ExactInteger<const isize>`,
   bool, character, can we reverse string from char
@@ -23,11 +23,11 @@ are found then it is time for a 1.0.0 release.
      things correct. Details for this need to be laied out. Maybe a `SpanOf<T: Parse>`
    - can we have some `Explain<T>` that explains what was expected and why it failed to simplify
      complex errors?
-* transformer/feature case_convert https://crates.io/crates/heck
+* transformer/feature `case_convert` <https://crates.io/crates/heck>
 * Brainfart: Dynamic parser construction  
   instead `parse::<UnsynnType>()`
   create a parse function dynamically from a str parsed by unsynn itself
-  "Either<This, That>".to_parser().parse()
+  `"Either<This, That>".to_parser().parse()`
   this will need a `trait DynUnsynn` implementing the common/dynamic parts of these
   and a registry where all entities supporting dynamic construction are registered.
   This will likely be factored out into a unsynn-dyn crate
@@ -35,7 +35,7 @@ are found then it is time for a 1.0.0 release.
   xmacro may use it like $(foo@Ident: values)
 * Braintfart: Memoization
   - not before v0.3 maybe much later, this may be a good opportunity to sponsor unsynn development
-  in TokenIter:
+  in `TokenIter`:
   ```text
    Rc< enum {
      Countdown(Cell(usize)),
@@ -61,8 +61,8 @@ are found then it is time for a 1.0.0 release.
   * f64: 64-bit floating point number (default)
 * Benchmarking
   * optimize the unsynn! macro (and keyword!, operator!)  
-    This can be done by refactoring the @aspect clauses into dedicated (#[doc(hidden)]
-    unsynn_aspect!) macros and reordering some clauses. But to start this work we need a solid
+    This can be done by refactoring the @aspect clauses into dedicated (`#[doc(hidden)]
+    unsynn_aspect!`) macros and reordering some clauses. But to start this work we need a solid
     benchmark for the macros first.
   * benchmark unsynn-rust grammars
 * Brainfart: a build-macro crate (benchmark!)

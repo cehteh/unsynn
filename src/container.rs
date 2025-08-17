@@ -40,7 +40,9 @@ impl<T: Parse> Parser for Vec<T> {
 
 impl<T: ToTokens> ToTokens for Vec<T> {
     fn to_tokens(&self, tokens: &mut TokenStream) {
-        self.iter().for_each(|value| value.to_tokens(tokens));
+        for value in self {
+            value.to_tokens(tokens);
+        }
     }
 }
 

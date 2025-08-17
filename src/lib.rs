@@ -167,7 +167,7 @@ pub trait ToTokens {
     fn to_tokens(&self, tokens: &mut TokenStream);
 
     /// Convert `&self` into a [`TokenIter`] object.
-    fn to_token_iter(&self) -> TokenIter {
+    fn to_token_iter(&self) -> TokenIter<'_> {
         self.to_token_stream().into_iter().into()
     }
 
