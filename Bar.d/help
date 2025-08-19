@@ -14,8 +14,10 @@ ABOUT
 
   The notable differences to other similar tools are:
 
-  * Rules in bar can have multiple clauses. When any clause of a rule fails then the rule is
-    considerd failed as well and not further evaluated.
+  * Rules in bar can have multiple clauses.
+  * Normally rules are conjunctive, when a clause of a rule fails then the rule fails and not
+    further evaluated.
+  * Rules can made disjunctive, then a rule succeeds on the first succeeding clause.
   * Clauses can be conditionally skipped.
   * The results of rules are cached. Normally rules are evaluated only once, although there is
     a form to define rules that always evaluate.
@@ -30,9 +32,9 @@ QUICKSTART
 
   When you cloned a project that uses bar then you can:
 
-   ./bar           # just runs whatever the maintainer decided as default
-   ./bar watch     # watches the project for changes and runs tests
-   ./bar activate  # installs githooks and other local prep work
+   ./bar              # just runs whatever the maintainer decided as default
+   ./bar watch lints  # watches the project for changes and run linters
+   ./bar activate     # installs githooks and other local prep work
 
   When you want to install and use it in your own projects
 
@@ -46,7 +48,6 @@ QUICKSTART
    bar init
    git add Barf Bar.d .gitignore
    git commit -m 'start using bar'
-   ./bar activate
 
    bar init_update  # for updating the version stored in the project
 
@@ -54,6 +55,7 @@ QUICKSTART
 
    please wake <hostname>     # sends a wake-on-lan packet to a host
    please suspend <hostname>  # remotely sends a host to suspend-to-ram
+
 
 INVOCATION AND SEMANTICS
 
@@ -64,7 +66,7 @@ INVOCATION AND SEMANTICS
 
   Starts by loading all initial modules (those which have underscores in their name) and the a
   rulefile, which is either "Barf", "barf", ".Barf", ".barf" when called as 'bar' or "Pleasef"
-  "pleasef" ".Pleasef" ".pleasef" "$HOME/.Pleasef" when called as 'please' and when the first
+  "pleasef" ".Pleasef" ".pleasef" "\$HOME/.Pleasef" when called as 'please' and when the first
   argument is not a file.
 
   The duality of having 'bar' installed as 'please' is not only for making it more
@@ -132,9 +134,9 @@ RULE SEMANTICS
 
 RULE DEFINITION SYNTAX
 
-  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~] args..]..
-  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~] args..].. -
-  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~] args..].. -- [body..]
+  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~][??] args..]..
+  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~][??] args..].. -
+  rule [[--rule-flag].. <name>:] [--clause-flag].. [[!]deps[?|~][??] args..].. -- [body..]
 
   Adds a clause to 'name' or 'MAIN'.
 
@@ -148,12 +150,18 @@ RULE DEFINITION SYNTAX
     --reverse
       The clauses of this rule will be evaluated in reverse order
 
+    --disjunct
+      Makes the clauses of this rule disjunctive. The rule will succeed with the first
+      successful clause. Normally clauses are conjunctive and fail with the first failing
+      clause.
+
+
   * [<name>:]
 
     A rule can have a optional name (suffixed with a colon).  When the name is not given it
     defaults to 'MAIN'.  Rules that have only a name but no dependencies and no body create a
     body that calls a bash command or function with the same name as the rule passing rule
-    arguments to it. The --conclusive flag is implied for such rules.
+    arguments to it.
 
   * [--clause-flag]..
 
@@ -162,22 +170,25 @@ RULE DEFINITION SYNTAX
     --conclusive
       Makes a clause result conclusive, if not skipped no more clauses will be tried.
 
-  * [[!]deps[?|~] args..]..
+  * [[!]deps[?|~][??] args..]..
 
     Dependencies, are a list of other rules that this rule depends on. These will be executed
     in order. If any of the dependencies fails then this rule is considered failed as well, no
     further dependencies, bodies or clauses are executed unless this dependency is a checking
     or unconditional one.
 
-    A dependency can be either prefixed with an exclamation mark or suffixed with a question
-    mark or tilde. The exclamation mark prefix expects the dependency to fail and will
+    A dependency can be either prefixed with an exclamation mark or suffixed with question
+    marks or a tilde. The exclamation mark prefix expects the dependency to fail and will
     continue then, if the dependency succeeds then the remaining dependencies and the rule
     body are skipped. With a question mark as suffix the dependency is expected to succeed,
     when it fails then the rest of the dependencies and the rule body is skipped. With a tilde
     as suffix outcome of the dependencny is ignored and the rest of the dependencies and the
     rule body is executed.  The difference here is that these checking dependencies decide if
     a clause should be skipped or succeed while a failure on a normal dependency will fail a
-    rule instantly.
+    rule instantly. When a rule is suffixed with two question marks then this behaves like
+    "'rule_exists? dep' dep". Making this dependency optional. This can be combined with the
+    another question mark, a tilde, or explamation mark prefix. This is commonly used to
+    define optional rule hooks.
 
     Dependencies can have arguments. When provided then the dependency and its arguments must
     be quoted. These arguments are passed in the 'RULE_ARGS' array to the body of the rule.
@@ -187,7 +198,6 @@ RULE DEFINITION SYNTAX
     When there is a single hypen '-' at the end of a rule definition then the rule body is a
     call to a command or function of the same name as the rule with all arguments passed. This
     is used when one wants to add dependencies to a existing command or function.
-    A rule defined this way implies the --conclusive clause flag
 
   * -- [body..]
 
@@ -209,35 +219,38 @@ RULE DEFINITION SYNTAX
 
   Examples:
 
-    # Add a clause to 'MAIN'
-    rule -- echo hello
+   # Add a clause to 'MAIN'
+   rule -- echo hello
 
-    # Different ways to define rule bodies
-    rule foo_ok: -- echo inline
-    rule foo_ok: -- '
-        echo inline quoted
-    '
-    rule foo_ok: -- <<<"echo herestring"
-    rule foo_ok: -- <<EOR
+   # Different ways to define rule bodies
+   rule foo_ok: -- echo inline
+   rule foo_ok: -- '
+       echo inline quoted
+   '
+   rule foo_ok: -- <<<"echo herestring"
+   rule foo_ok: -- <<EOR
       echo heredoc
-    EOR
+   EOR
 
-    # Make a rule that fails
-    rule foo_fail: -- false
+   # Make a rule that fails
+   rule foo_fail: -- false
 
-    # functions and commands can be used as rules, this should be preferred
-    function example
-    {
-        echo "i am example called with $*"
-    }
+   # functions and commands can be used as rules, this should be preferred
+   function example
+   {
+       echo "i am example called with \$*"
+   }
 
-    # add a tests rule with 3 clauses
-    rule tests: foo_ok? 'example "argument"' -- echo "foo_ok success"
-    rule tests: !foo_ok -- echo "This is never called, but MAIN still passes"
-    rule tests: foo_fail? -- echo "This is also never called"
+   # add a tests rule with 3 clauses
+   rule tests: foo_ok? 'example "argument"' -- echo "foo_ok success"
+   rule tests: !foo_ok -- echo "This is never called, but MAIN still passes"
+   rule tests: foo_fail? -- echo "This is also never called"
 
-    # add tests to MAIN
-    rule tests
+   # add tests to MAIN
+   rule tests
+
+  For some more examples see the 'example' file that ships with bar.
+
 
   Special Rules and Names
 
@@ -266,15 +279,8 @@ RULE DEFINITION SYNTAX
        should not be relied upon. Clauses in the CLEANUP rule are evaluated in reverse order of
        their definition. A failure here will be reported but not reflected in the exitcode.
 
-    Once evaluation starts, rules become sealed and one can not add clauses to existing rules,
-    As the outcome would be unexpected and impure.
-
-    Some rules like 'POSTPROCESS' and 'CLEANUP' are exempted from sealing. These must not be
-    evaluated (as dependencies) from any rule evaluated.
-
-    The rules that are exempt from sealing are tracked in the 'BAR_RULES_UNSEALED' array.
-    Rules whose clauses should be evaluated in reverse order are tracked in the
-    'BAR_RULES_REVERSE_CLAUSES' array.
+    After a rule that is not flagged with '--always' got evaluated it is not allowed to add
+    more clauses to it anymore, as the outcome would be unexpected and impure.
 
 
 RULE ENVIRONMENT
@@ -328,8 +334,7 @@ AUTOMATIC MODULE LOADING
   underscore. Eg. 'always_if_module_check' results in 'module'. This is then searched as
   'Bar.d/module', 'bar.d/module', '.Bar.d/module' or '.bar.d/module' (or respective please
   variants) and loaded if present. Thus modules that are automatically loaded must be named by
-  single word without underscores. This automatically loaded modules can only add new rules
-  but not add clauses to existing rules because the rules are sealed at evaluation time.
+  single word without underscores.
 
 
 STANDARD RULES

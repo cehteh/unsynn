@@ -38,6 +38,7 @@ function memo ## [-c|-d] [cmd args..].. - memoize the result/stdout/stderr of co
         local rc=0
         eval "$*" > >(tee "/tmp/$key.stdout") 2> >(tee "/tmp/$key.stderr" 1>&2) || rc=$?
         MEMO_RC["$key"]=$rc
+        # we can not store null bytes in variables, use memodb when that is required
         MEMO_STDOUT["$key"]=$(<"/tmp/$key.stdout")
         MEMO_STDERR["$key"]=$(<"/tmp/$key.stderr")
         rm "/tmp/$key.stdout" "/tmp/$key.stderr"
@@ -105,7 +106,7 @@ function rule_autoload ## <name>
     modname="${modname#has_}"
     modname="${modname#try_}"
     modname="${modname%%_*}"
-    require "$modname" || true
+    require --try "$modname"
 
     # when $name exists as command or function then create a rule for that
     if ! rule_exists "$1" && command -v "$1" >/dev/null ; then

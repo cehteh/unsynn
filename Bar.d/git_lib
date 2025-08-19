@@ -33,13 +33,12 @@ rule is_git_toplevel: -- '[[ "$(git_toplevel)" = "$PWD" ]]'
 function git_ls_files # [git-ls-files-opts].. - sorted list of all non ignored files
 {
     local zero_terminated=
+    local z
     for z in "$@"; do
         [[ "$z" = "-z" ]] && { zero_terminated=true; break; }
     done
     git ls-files -c --exclude-standard "$@" | sort -u ${zero_terminated:+-z}
 }
-
-memofn git_ls_files
 
 function git_branch_name ## - Returns the branch name that is checked out, dies when not in a git branch
 {
@@ -56,42 +55,3 @@ function git_tree_hash ## [git-ls-files-opts].. - Returns a hash over the curren
 
 memofn git_tree_hash
 
-
-# function git_create_tree
-# {
-#     DBG "$*"
-#     local tmp_index
-#     tmp_index=$(mktemp -u)
-# 
-#     local file mode sha tree_hash
-# 
-#     export GIT_INDEX_FILE="$tmp_index"
-# 
-#     git ls-files "$@" --exclude-standard -z | while IFS= read -r -d '' file; do
-#         if [[ -L "$file" ]]; then
-#             # Symbolic link
-#             mode=120000
-#             sha=$(git hash-object -w --stdin <<< "$(readlink "$file")")
-#         elif [[ -x "$file" && ! -d "$file" ]]; then
-#             # Executable regular file
-#             mode=100755
-#             sha=$(git hash-object -w "$file")
-#         elif [[ -f "$file" ]]; then
-#             # Normal file
-#             mode=100644
-#             sha=$(git hash-object -w "$file")
-#         else
-#             echo "Skipping unsupported file: $file" >&2
-#             continue
-#         fi
-# 
-#         DBG git update-index --add --cacheinfo "$mode","$sha","$file"
-#     done
-# 
-#     tree_hash=$(git write-tree)
-# 
-#     unset GIT_INDEX_FILE
-#     rm -f "$tmp_index"
-# 
-#     echo "$tree_hash"
-# }

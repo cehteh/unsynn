@@ -32,6 +32,8 @@ rule build_examples: is_cargo_project? 'cargo_build --examples --quiet'
 
 rule clean: is_cargo_project? 'cargo clean'
 
+rule testdir_enter_hook: is_cargo_project? cargo_cache_artifacts
+
 # running expensive tests
 #rule test_expensive: is_cargo_project? cargo_mutants
 

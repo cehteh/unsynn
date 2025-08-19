@@ -7,10 +7,10 @@
 # Please customize it for your project.
 #
 
-rule lint tests doc audit bench build
+rule lints tests doc audit bench build
 # tag test_expensive
 
-#rule pre-commit: MAIN
+rule test_staged: testdir_enter lints
 
 # called by githook), create temporary testdir and run the main rule there
 rule SETUP: 'called_as? pre-commit' testdir_enter
@@ -18,14 +18,11 @@ rule SETUP: 'called_as? pre-merge-commit' testdir_enter
 rule SETUP: 'called_as? prepare-commit-msg' testdir_enter
 rule SETUP: 'called_as? commit-msg' testdir_enter
 
-rule test_staged: testdir_enter lint
-
 rule activate: \
      'githook_enable~ pre-commit'\
      'githook_enable~ pre-merge-commit'\
      'githook_enable~ prepare-commit-msg'\
      'githook_enable~ commit-msg'
-
 
 # for debugging
 rule --debug: -- '

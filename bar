@@ -24,15 +24,16 @@
 
 function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and executes a rule [MAIN] with optional arguments
 {
+    trace "$*"
     # shell sanity options
     set -euo pipefail
     # shellcheck disable=SC2155
     export LC_ALL=$(locale -a | grep -i 'C.utf.*8' || echo C)
 
     # shellcheck disable=SC2155
-    declare -grx BAR_SELF="$(readlink "$BASH_ARGV0")"  ## bar itself
+    declare -grx BAR_SELF="$(realpath "$BASH_ARGV0")"  ## bar itself
     declare -grx BAR_CALLED_AS="${BASH_ARGV0##*/}"     ## called as name
-    declare -gx  BAR_DIR                  ## directory to load rules from
+    declare -gx  BAR_DIR                   ## directory to load rules from
     declare -gx  BARF_FILE                 ## the Barf file used
     declare -gxr BAR_PWD="$PWD"            ## initial working directory
     declare -gxi BAR_VERBOSITY_LEVEL="${BAR_VERBOSITY_LEVEL:-2}"
@@ -73,9 +74,6 @@ function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and execu
 
     local rc=0
     [[ -z "$initial_rule" && -n "${1:-}" ]] && rule_autoload "$1"
-    # shellcheck disable=2034
-    BAR_RULES_SEALED=true
-    trace "SEALING RULES"
     # shellcheck disable=SC2155
     declare -grix BAR_TIMESTAMP="$(bar_now)" ## Timestamp in microseconds since epoch of this invocation
 
@@ -86,19 +84,21 @@ function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and execu
 
     # IDEA: ./bar [Rulefile] [Rule [Arguments]] [-- Rule [arguments]]..
     if rule_exists "$initial_rule"; then
-        rule_exists SETUP && { rule_eval SETUP || die "SETUP failed" ; }
-        rule_exists PREPROCESS && { rule_eval PREPROCESS || die "PREPROCESS failed" ; }
+        rule_exists SETUP && {
+            rule_eval SETUP || die "SETUP failed" ;
+        }
+        rule_exists PREPROCESS && {
+            rule_eval PREPROCESS || die "PREPROCESS failed" ;
+        }
 
         rule_eval "$initial_rule" "$@" || rc=$?
         if (( "$rc" == 0 )); then
             success "$initial_rule" "$@"
-            BAR_RULE_FLAGS[POSTPROCESS]="${BAR_RULE_FLAGS[POSTPROCESS]/u/}"
             rule_exists POSTPROCESS && { rule_eval POSTPROCESS || error "POSTPROCCESS failed" ; }
         else
             failure "$initial_rule" "$@"
         fi
 
-        BAR_RULE_FLAGS[CLEANUP]="${BAR_RULE_FLAGS[CLEANUP]/u/}"
         rule_exists CLEANUP && { rule_eval CLEANUP || error "CLEANUP failed" ; }
         return $rc
     else
@@ -160,6 +160,11 @@ function require
 {
     trace "$*"
     declare -i rc=0
+    local try_load=""
+    if [[ "$1" = "--try" ]]; then
+        try_load=true
+        shift
+    fi
     local mod
     #shellcheck disable=2167,2165
     for mod in "$@"; do
@@ -167,13 +172,18 @@ function require
             local modname="${mod##*/}"
             if [[ ! -v BAR_REQUIRE_LOADED["$modname"] ]]; then
                 if [[ -f "$mod" ]]; then
-                    trace "loading: $mod"
+                    debug "loading: $mod"
                     BAR_REQUIRE_LOADED["$modname"]=pending
                     # shellcheck disable=SC1090 # dynamic source
                     source "$mod" && BAR_REQUIRE_LOADED["$modname"]=true
                 else
+                    if [[ -z "$try_load" ]]; then
+                        warn "failed loading: $mod"
+                        rc=1
+                    else
+                        trace "failed try loading: $mod"
+                    fi
                     BAR_REQUIRE_LOADED["$modname"]=false
-                    rc=1
                 fi
             fi
         done
@@ -188,7 +198,7 @@ function DBG ## [message..] - for print-style debugging, should not be present i
 
 function die ## [message..] - prints 'message' to stderr and exits with failure
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 0 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 0 )); then
         echo -e "\033[1;91mPANIC:\033[0m $(source_info 1) $*" >&2
     fi
     exit 1
@@ -196,47 +206,44 @@ function die ## [message..] - prints 'message' to stderr and exits with failure
 
 function error ## [message..] - may print a error message to stderr and return failure
 {
-    # TODO: (( ))
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 0 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 0 )); then
         echo -e "\033[1;31mERROR:\033[0m $(source_info 1) $*" >&2
     fi
 }
 
 function warn ## [message..] - may print an warning to stderr
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 1 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 1 )); then
         echo -e "\033[1;35m WARN:\033[0m $*" >&2
     fi
 }
 
 function note ## [message..] - may print an important notice to stderr
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 2 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 2 )); then
         echo -e "\033[1;35m NOTE:\033[0m $*" >&2
     fi
 }
 
 function info ## [message..] - may print an informal message to stderr
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 3 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 3 )); then
         echo -e "\033[1;34m INFO:\033[0m $*" >&2
     fi
 }
 
 function debug ## [message..] - may print a debug message to stderr
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 4 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 4 )); then
         echo -e "\033[1;36mDEBUG:\033[0m $(source_info 1) $*" >&2
     fi
 }
 
 function trace ## [message] - may prints a trace message to stderr
 {
-    if [[ "${BAR_VERBOSITY_LEVEL:-5}" -gt 5 ]]; then
+    if (( BAR_VERBOSITY_LEVEL > 5 )); then
         echo -e "\033[1;96mTRACE:\033[0m $(source_info 1) $*" >&2
     fi
 }
 
 bar_main "$@"
-
-

@@ -3,10 +3,11 @@
 
 # library for the rule functions
 declare -g   BAR_CHECK_LEVEL=0         ## less alerting for check dependencies
-declare -g   BAR_RULES_SEALED          ## set to the last rule or 'true' when rules are sealed
 declare -gAx BAR_RULES                 ## discovered rules as name:"clauseidx.."
 declare -gAx BAR_RULES_RESULT          ## result "name args..":rc
-declare -gA  BAR_RULE_FLAGS=([CLEANUP]="ur" [POSTPROCESS]="u")    ## [r]everse [u]nsealed [a]lways
+declare -gA  BAR_RULE_FLAGS=(          ## [r]everse [u]nsealed [a]lways
+    [CLEANUP]="r"
+)
 declare -gax BAR_CLAUSES=()            ## clause bodies enumerated
 declare -gax BAR_CLAUSE_DEPS=()        ## dependencies for each clause
 declare -ga  BAR_CLAUSE_FLAGS=()       ## [c]onclusive
@@ -24,10 +25,9 @@ function rule () ## [[--rule-flag].. <name>:] [--clause-flag].. [[!]dep[?] [arg]
         --reverse)
             ruleflags+="r"
             ;;
-        # internal flag
-        # --unsealed)
-        #     ruleflags+="u"
-        #     ;;
+        --disjunct)
+            ruleflags+="d"
+            ;;
         *)
             break;;
         esac
@@ -75,10 +75,8 @@ function rule () ## [[--rule-flag].. <name>:] [--clause-flag].. [[!]dep[?] [arg]
     # name given but no deps, no body, make body default to the rule name
     local body=""
     if [[ "${#deps[*]}" = 0 && "$#" == 0 && -n "$name" ]]; then
-        clauseflags+="c"
         body="$name "'"${RULE_ARGS[@]}"'
     elif [[ -n "$deps_for_cmd" && "$#" == 0 && -n "$name" ]]; then
-        clauseflags+="c"
         rule_exists "$name" && die "rule '$name' already defined"
         body="$name "'"${RULE_ARGS[@]}"'
     elif [[ -z "$name" ]]; then
@@ -88,14 +86,8 @@ function rule () ## [[--rule-flag].. <name>:] [--clause-flag].. [[!]dep[?] [arg]
         note "defining rule '$name' for existing command"
     fi
 
-    if [[ -v BAR_RULES_SEALED ]]; then
-        trace "names ${!BAR_RULES[*]}"
-        if [[ -v BAR_RULES[$name] && "$name" != "$BAR_RULES_SEALED"
-         && ! ( "$ruleflags" = *u* || "${BAR_RULE_FLAGS[$name]}" = *u* ) ]]; then
-            die "Can not add clause '$name: ${deps[*]}' after rules are sealed"
-        else
-            BAR_RULES_SEALED="$name"
-        fi
+    if [[ -v BAR_RULES_RESULT[$name] ]]; then
+        die "Can not add clause '$name: ${deps[*]}' after rule got evaluated"
     fi
 
     local ifs="$IFS"
@@ -133,8 +125,8 @@ function rule_delete
         return 1
     fi
 
-    if [[ -n "${BAR_RULES_SEALED:-}" ]]; then
-        error "Can not delete rule '$name' after rules are sealed"
+    if [[ -v BAR_RULES_RESULT[$name] ]]; then
+        error "Can not delete rule '$name' after rule got evaluated"
         return 1
     fi
 
@@ -147,6 +139,7 @@ function rule_rename ## <oldname> <newname> - renames a rule
     trace "$*"
     local oldname="$1"
     local newname="$2"
+    local rc
 
     if [[ -z "$oldname" || -z "$newname" ]]; then
         die "rule_rename requires two rule names"
@@ -157,17 +150,13 @@ function rule_rename ## <oldname> <newname> - renames a rule
         return 1
     fi
 
-    if [[ -n "${BAR_RULES_SEALED:-}" ]]; then
-        error "Can not rename rule '$oldname' after rules are sealed"
+    if [[ -v BAR_RULES_RESULT[$name] ]]; then
+        error "Can not delete rule '$name' after rule got evaluated"
         return 1
     fi
 
     BAR_RULES["$newname"]="${BAR_RULES[$oldname]}"
     unset "BAR_RULES[$oldname]"
-    if [[ -v BAR_RULES_RESULT["$oldname"] ]]; then
-        BAR_RULES_RESULT["$newname"]="${BAR_RULES_RESULT[$oldname]}"
-        unset "BAR_RULES_RESULT[$oldname]"
-    fi
 }
 
 function rule_eval ## <name> [args..]
@@ -178,16 +167,21 @@ function rule_eval ## <name> [args..]
     local RULE_NAME="$1"
     shift
 
-    [[ "${BAR_RULE_FLAGS[$RULE_NAME]:-}" = *u* ]] && die "Tried to evaluate unsealed rule: $RULE_NAME"
-
     # shellcheck disable=2034
     local RULE_ARGS=("$@")
     rule_exists "$RULE_NAME" || rule_autoload "$RULE_NAME"
 
-    if [[ ! "${BAR_RULE_FLAGS[$RULE_NAME]:-}" = *a* && -v BAR_RULES_RESULT["$rule_id"] ]]; then
-        return "${BAR_RULES_RESULT[$rule_id]}"
-    fi
+    [[ -v BAR_RULES_RESULT["$rule_id"] ]] && {
+        rc="${BAR_RULES_RESULT[$rule_id]}"
+        if [[ "$rc" == pending ]]; then
+            die "recursive rule $RULE_NAME"
+        else
+            return "$rc"
+        fi
+    }
 
+    local evaluate_always=
+    [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" == *a* ]] && evaluate_always=true
     BAR_RULES_RESULT["$rule_id"]="pending"
 
     local clauses="${BAR_RULES[$RULE_NAME]}"
@@ -213,7 +207,12 @@ function rule_eval ## <name> [args..]
             declare -a depargs
             read -r -a depargs <<<"${dep:${#depname}+1}"
             local check=
+            local ifexists=
 
+            if [[ "$depname" = *"??" ]]; then
+                ifexists=true
+                depname="${depname%??}"
+            fi
             if [[ "$depname" = *"?" ]]; then
                 check=true
                 depname="${depname%?}"
@@ -229,69 +228,83 @@ function rule_eval ## <name> [args..]
             fi
             [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL+1))
 
-            # shellcheck disable=2155
-            local dep_id="$(hash_args "$PWD $depname ${depargs[*]}")"
-            local dep_rc="${BAR_RULES_RESULT[$dep_id]:-}"
-            if [[ "${BAR_RULE_FLAGS[$depname]-a}" = *a* || -z "$dep_rc" ]]; then
-                dep_rc=0
-                # shellcheck disable=2086
-                rule_eval "$depname" "${depargs[@]}" || dep_rc=$?
-            fi
-
-            if [[ "$dep_rc" == pending ]]; then
-                die "recursive rule $RULE_NAME: $depname"
-            elif [[ "$check" = unconditional ]]; then
-                uncond_call "$dep_rc" "$RULE_NAME: $depname~ ${depargs[*]}"
-                [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
-                continue
-            elif [[ "$dep_rc" == 0 && "$check" = negated ]]; then
+            if [[ -n "$ifexists" ]] && ! rule_exists "$depname"; then
+                BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL+1))
+                failure "$RULE_NAME: $dep"
+                BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
                 skip=true
-                failure "$RULE_NAME: !$depname ${depargs[*]}"
-                [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
                 break
-            elif [[ "$dep_rc" != 0 ]]; then
-                if [[ "$check" = true ]]; then
-                    failure "$RULE_NAME: $depname? ${depargs[*]}"
-                    skip=true
-                    [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
-                    break
-                elif [[ "$check" = negated ]]; then
-                    success "$RULE_NAME: !$depname ${depargs[*]}"
+            else
+                # shellcheck disable=2155
+                local dep_id="$(hash_args "$PWD $depname ${depargs[*]}")"
+                local dep_rc="${BAR_RULES_RESULT[$dep_id]:-}"
+                if [[ "${BAR_RULE_FLAGS[$depname]-a}" = *a* || -z "$dep_rc" ]]; then
+                    dep_rc=0
+                    # shellcheck disable=2086
+                    rule_eval "$depname" "${depargs[@]}" || dep_rc=$?
+                fi
+
+                if [[ "$check" = unconditional ]]; then
+                    uncond_call "$dep_rc" "$RULE_NAME: $depname~ ${depargs[*]}"
                     [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
                     continue
-                fi
-                # conclusive fail because of dep failure
-                failure "$RULE_NAME: $depname ${depargs[*]}"
-                [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
-                BAR_RULES_RESULT["$rule_id"]="$dep_rc"
-                return "$dep_rc"
-            else
-                if [[ "$check" = true ]]; then
-                    success "$RULE_NAME: $depname? ${depargs[*]}"
-                elif [[ "$check" = negated ]]; then
-                    success "$RULE_NAME: !$depname ${depargs[*]}"
+                elif [[ "$dep_rc" == 0 && "$check" = negated ]]; then
+                    skip=true
+                    failure "$RULE_NAME: $dep"
+                    [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
+                    break
+                elif [[ "$dep_rc" != 0 ]]; then
+                    if [[ "$check" = true ]]; then
+                        failure "$RULE_NAME: $dep"
+                        skip=true
+                        [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
+                        break
+                    elif [[ "$check" = negated ]]; then
+                        success "$RULE_NAME: $dep"
+                        [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
+                        continue
+                    fi
+                    # conclusive fail because of dep failure
+                    failure "$RULE_NAME: $dep"
+                    [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
+                    if [[ -n "$evaluate_always" ]]; then
+                        unset "BAR_RULES_RESULT[$rule_id]"
+                    else
+                        BAR_RULES_RESULT["$rule_id"]="$dep_rc"
+                    fi
+                    return "$dep_rc"
                 else
-                    success "$RULE_NAME: $depname ${depargs[*]}"
+                    success "$RULE_NAME: $dep"
+                    [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
                 fi
-                [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
-            fi
+           fi
         done
 
+        rc=0
         if [[ "$skip" != true ]]; then
-            local rc=0
             eval "${BAR_CLAUSES[$clause]}" || rc=$?
-            if [[ "${BAR_CLAUSE_FLAGS[$clause]}" = *c* ]]; then
-                BAR_RULES_RESULT["$rule_id"]=$rc
-                return "$rc"
-            fi
-            if [[ "$rc" != 0 ]]; then
-                BAR_RULES_RESULT["$rule_id"]=$rc
-                return "$rc"
+
+            if [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" = *d* ]]; then
+                [[ "$rc" == 0 ]] && break
+            else
+                if [[ "$rc" != 0 || "${BAR_CLAUSE_FLAGS[$clause]}" = *c* ]]; then
+                    if [[ -n "$evaluate_always" ]]; then
+                        unset "BAR_RULES_RESULT[$rule_id]"
+                    else
+                        BAR_RULES_RESULT["$rule_id"]="$rc"
+                    fi
+                    return "$rc"
+                fi
             fi
         fi
     done
 
-    BAR_RULES_RESULT["$rule_id"]=0
+    if [[ -n "$evaluate_always" ]]; then
+        unset "BAR_RULES_RESULT[$rule_id]"
+    else
+        BAR_RULES_RESULT["$rule_id"]="$rc"
+    fi
+    return "$rc"
 }
 
 function rule_exists ## <name> - checks if a rule is defined
