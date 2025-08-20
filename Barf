@@ -6,13 +6,93 @@
 # It enables almost all bells and whistles here and implements some opinionated defaults.
 # Please customize it for your project.
 #
+# the rules here ideally compose from std_rules and your custom rules.
+#
 
-rule lints tests doc audit bench build
-# tag test_expensive
+# default
+rule lints tests doc build
 
-rule test_staged: testdir_enter lints
+# rules using this should be responsible to do only work that is necessary.
+rule PREPROCESS: fetch_resources build_assets
 
-# called by githook), create temporary testdir and run the main rule there
+# commits and merges to release branches
+rule pre-commit: is_git_release_branch? release_commit
+rule pre-merge-commit: is_git_release_branch? release_commit
+rule commit-msg: is_git_release_branch? release_commit_results
+
+rule release_commit: main_commit 'memodb_schedule bench'
+rule release_commit_results: main_commit_results 'memodb_result bench'
+
+# commits and merges to the main branch
+rule pre-commit: is_git_main_branch? main_commit
+rule pre-merge-commit: is_git_main_branch? main_commit
+rule commit-msg: is_git_main_branch? main_commit_results
+
+rule main_commit: \
+     devel_commit \
+     'memodb_schedule audit' \
+     'memodb_schedule doc' \
+     'memodb_schedule build'
+rule main_commit_results: \
+     devel_commit_results \
+     'memodb_result tests' \
+     'memodb_result test_expensive' \
+     'memodb_result audit' \
+     'memodb_result doc' \
+     'memodb_result build'
+
+# commits and merges to devel branches
+rule pre-commit: is_git_devel_branch? devel_commit
+rule pre-merge-commit: is_git_devel_branch? devel_commit
+rule commit-msg: is_git_devel_branch? devel_commit_results
+
+rule devel_commit: \
+     feature_commit \
+     'memodb_schedule tests' \
+     'memodb_schedule test_expensive'
+rule devel_commit_results: \
+     feature_commit_results \
+     'memodb_result tests' \
+     'memodb_result test_expensive'
+
+# commits and merges to feature branches
+rule pre-commit: is_git_feature_branch? feature_commit
+rule pre-merge-commit: is_git_feature_branch? feature_commit
+rule commit-msg: is_git_feature_branch? feature_commit_results
+
+rule feature_commit: \
+     lints \
+     'memodb_schedule test_units'
+rule feature_commit_results: \
+     'memodb_result test_units'
+
+# commits and merges to bugfix branches
+rule pre-commit: is_git_bugfix_branch? devel_commit
+rule pre-merge-commit: is_git_bugfix_branch? devel_commit
+rule commit-msg: is_git_bugfix_branch? devel_commit_results
+
+# commits and merges to hotfix branches
+rule pre-commit: is_git_bugfix_branch? devel_commit
+rule pre-merge-commit: is_git_bugfix_branch? devel_commit
+rule commit-msg: is_git_bugfix_branch? devel_commit_results
+
+# commits and merges to improvement branches
+rule pre-commit: is_git_improvement_branch? devel_commit
+rule pre-merge-commit: is_git_improvement_branch? devel_commit
+rule commit-msg: is_git_improvement_branch? devel_commit_results
+
+rule pre-commit: is_git_doc_branch? lint_docs
+rule pre-merge-commit: is_git_doc_branch? lint_docs
+
+rule pre-commit: is_git_wip_branch? feature_commit
+rule pre-merge-commit: is_git_wip_branch? feature_commit
+rule commit-msg: is_git_wip_branch? feature_commit_results
+
+rule pre-commit: is_git_experimental_branch? feature_commit
+rule pre-merge-commit: is_git_experimental_branch? feature_commit
+rule commit-msg: is_git_experimental_branch? feature_commit_results
+
+# called by githook, create temporary testdir and run the main rule there
 rule SETUP: 'called_as? pre-commit' testdir_enter
 rule SETUP: 'called_as? pre-merge-commit' testdir_enter
 rule SETUP: 'called_as? prepare-commit-msg' testdir_enter
