@@ -303,6 +303,7 @@ function memodb_start_background_processing
     } 1>"$MEMODB_DIR/.bg.stdout" 2>"$MEMODB_DIR/.bg.stderr" &
     lock_send "$MEMODB_DIR/.memodb" $!
     disown $!
+    note "Background processing started!"
 }
 
 function memodb_clean # - cleanup/delete the memodb state
@@ -334,6 +335,8 @@ function memodb_gc # - cleanup old memodbs
         done
     lock_remove "$BAR_TOPLEVEL/.bar"
 }
+
+# PLANNED: memodb_bg_check/wait for pending background processes
 
 # function memo_exit #api - exits a memodb, remove the lock, but keeps the log
 # {

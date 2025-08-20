@@ -8,9 +8,10 @@ function help
 
 ABOUT
 
-  Bar allows to define rules that dependently and conditionally evaluate shell statements.
-  This is similar to other tools such as 'make' or 'just' but adds some opinionated
-  differences. There is support for using bar as driver for githooks for automating workflows.
+  Bar is a command runner that decides the order and which commands to run by rules. It to
+  define rules that dependently and conditionally evaluate shell statements.  This is similar
+  to other tools such as 'make' or 'just' but adds some opinionated differences. There is
+  support for using bar as driver for githooks for automating workflows.
 
   The notable differences to other similar tools are:
 
@@ -32,9 +33,10 @@ QUICKSTART
 
   When you cloned a project that uses bar then you can:
 
-   ./bar              # just runs whatever the maintainer decided as default
-   ./bar watch lints  # watches the project for changes and run linters
-   ./bar activate     # installs githooks and other local prep work
+   ./bar                # just runs whatever the maintainer decided as default
+   ./bar watch          # watches the project for changes and runs the default
+   ./bar watch fastchk  # watches the project for changes and run fast checks
+   ./bar activate       # installs githooks and other local prep work
 
   When you want to install and use it in your own projects
 
@@ -155,6 +157,11 @@ RULE DEFINITION SYNTAX
       successful clause. Normally clauses are conjunctive and fail with the first failing
       clause.
 
+    --meta
+      Metarules do not have their own clause local variable. This allow them to modify
+      the clause locals of the calling rule. 'clause_local' for example is a metarule.
+      User defined rules that want to modify clause locals will need to be meta too.
+      See 'try_cargo_toolchain' for an example.
 
   * [<name>:]
 
@@ -288,8 +295,7 @@ RULE ENVIRONMENT
   Rules implicitly depend on the arguments passed and the current directory they run in. Any
   other state or environment variable is not considered. When the result of a rule would
   depend on such external state then the rule is impure and may lead to wrong
-  results. Currently such can be mitigated by using 'always_*' rules. Future versions of bar
-  may improve this in other ways.
+  results.
 
 
 MODULES
@@ -324,14 +330,10 @@ AUTOMATIC MODULE LOADING
 
   - 'is_', 'has_' and 'try_' are reserved for check rules they don't have any special
     semantic except for being stripped at auto loading.
-  - The result of rules which start with 'always_' will no be cached and if used as
-    dependency it will always be evaluated.  This is useful for stateful rules like
-    counters. Can be combined in front of 'is_' or 'has_'. Is also stripped for auto
-    loading.
 
   When a rule is not found then a module name is derived from the rule name by removing the
-  'always_', 'is_', 'has_' prefixes and cutting off anything behind the first
-  underscore. Eg. 'always_if_module_check' results in 'module'. This is then searched as
+  'try_', 'is_', 'has_' prefixes and cutting off anything behind the first
+  underscore. Eg. 'try_module_check' results in 'module'. This is then searched as
   'Bar.d/module', 'bar.d/module', '.Bar.d/module' or '.bar.d/module' (or respective please
   variants) and loaded if present. Thus modules that are automatically loaded must be named by
   single word without underscores.
@@ -342,8 +344,12 @@ STANDARD RULES
   Bar ships with a module that defines a set of standard rules where other modules can add
   clauses to. Check 'Bar.d/std_rules' for details.
 
-  Aside from 'SETUP', 'PREPROCESS', 'MAIN', 'POSTPROCESS' and 'CLEANUP' there are no other
-  special rule names.
+  'SETUP', 'PREPROCESS', 'MAIN', 'POSTPROCESS' and 'CLEANUP' are special rule names called
+  approbiately.
+
+  The 'clause_local [var[=value]]' is for defining variables that are local to a clause.  Only
+  scalars can be clause local. Ideally this should be used as dependency and setting a a
+  variable to a value. It can be used in a function as well esp when creating other metarules.
 
 
 INITIAL INSTALLATION

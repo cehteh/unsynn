@@ -10,9 +10,13 @@ function init # --hidden|--update
         die "bar not properly installed, run './bar init_install <prefix>' from its git repository first"
 
     local update=
+    local update_existing=
     local hidden=
     if [[ "${1:-}" == --update ]]; then
         update=true
+        shift
+    elif [[ "${1:-}" == --update-existing ]]; then
+        update_existing=true
         shift
     elif [[ "${1:-}" == --hidden ]]; then
         hidden=true
@@ -23,13 +27,34 @@ function init # --hidden|--update
         die "bar already initialized"
     fi
 
-    if [[ -n "$update" ]]; then
+    if [[ -n "$update" || -n "$update_existing" ]]; then
         if [[ -f bar ]]; then
-            cp -Lu "$origin" "bar"
-            cp -Lru "$prefix/share/bar/Bar.d/"* "Bar.d"
+            if [[ "$origin" -nt "bar" ]]; then
+                debug "updating 'bar'"
+                # prevent writing into the running script
+                cp -L "$origin" "bar.new"
+                mv  "bar.new" "bar"
+            fi
+            if [[ -n "$update" ]]; then
+                debug "updating 'Bar.d'"
+                cp -Lru "$prefix/share/bar/Bar.d/"* "Bar.d"
+            else
+                debug "updating existing 'Bar.d'"
+                rsync -rtuL --existing "$prefix/share/bar/Bar.d/" "Bar.d/"
+            fi
         elif [[ -f .bar ]]; then
-            cp -Lu "$origin" ".bar"
-            cp -Lru "$prefix/share/bar/Bar.d/"* ".Bar.d"
+            if [[ "$origin" -nt ".bar" ]]; then
+                debug "updating '.bar'"
+                cp -L "$origin" ".bar.new"
+                mv  ".bar.new" ".bar"
+            fi
+            if [[ -n "$update" ]]; then
+                debug "updating '.Bar.d'"
+                cp -Lru "$prefix/share/bar/Bar.d/"* ".Bar.d"
+            else
+                debug "updating existing '.Bar.d'"
+                rsync -rtuL --existing "$prefix/share/bar/Bar.d/" "Bar.d/"
+            fi
         else
             die "bar not initialized"
         fi
@@ -37,10 +62,13 @@ function init # --hidden|--update
     fi
 
     if [[ -z "$hidden" ]]; then
-        cp -L "$origin" "bar"
+        debug "installing bar"
+        cp -L "$origin" "bar.new"
+        mv  "bar.new" "bar"
         cp -L "$prefix/share/bar/Barf" "Barf"
         cp -Lr "$prefix/share/bar/Bar.d" "Bar.d"
     else
+        debug "installing .bar"
         cp -L "$origin" ".bar"
         cp -L "$prefix/share/bar/Barf" ".Barf"
         cp -Lr "$prefix/share/bar/Bar.d" ".Bar.d"
@@ -48,11 +76,24 @@ function init # --hidden|--update
     return 0
 }
 
-rule init: --conclusive 'called_as bar' -
-rule init: -- error "not called as installed bar"
+# shellcheck disable=2016
+rule init_update_gitignore: is_git_toplevel? -- '
+     require --opt testdir
+     git_add_ignore .bar\* \*.lock
+     [[ -v TESTDIR_PREFIX ]] && git_add_ignore "$TESTDIR_PREFIX"\*
+'
 
-rule init_update: --conclusive 'called_as bar' -- init --update
-rule init_update: -- error "not called as installed bar"
+rule init: 'called_as? bar' -
+rule init: 'called_as? bar' init_update_gitignore
+rule init: '!called_as bar' -- error "not called as installed bar"
+
+rule init_update: 'called_as? bar' -- init --update
+rule init_update: 'called_as? bar' init_update_gitignore
+rule init_update: '!called_as bar' -- error "not called as installed bar"
+
+rule init_update_existing: 'called_as? bar' -- init --update-existing
+rule init_update_existing: 'called_as? bar' init_update_gitignore
+rule init_update_existing: '!called_as bar' -- error "not called as installed bar"
 
 # since the Barf is the users configuration we cant just update it
 # this 'a bit mouthful' rule will do a merge with the shipped Barf.default
@@ -112,7 +153,7 @@ function init_install # [prefix]
     fi
 
     # link .config/please
-    if [[ ! -d "$HOME/.config/please" || -L "$HOME/.config/please/rules_lib" ]]; then
+    if [[ -L "$HOME/.config/please/std_lib" || ! -d "$HOME/.config/please" ]]; then
         mkdir -p "$HOME/.config/please"
         ln -s "${origin%/*}/Bar.d/"* "$HOME/.config/please/" || true   # TODO: better update handling
         info "linked ${origin%/*}/Bar.d/* to $HOME/.config/please/"

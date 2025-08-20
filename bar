@@ -20,7 +20,12 @@
 #  - proc .. proc impure procedure with side effect
 # or add flags to rules:   rule --flag -f -l -a -g name: deps ..
 
+#rule bar_push: needs bar installed, pushes  $BAR_SELF and ./Bar.d to the origin bar
+#rule bar_pr: needs radicle and bar installed, send a PR with your changes in $BAR_SELF and ./Bar.d
+
 # TODO: init as please  Pleasef.default
+
+# FIXME: BAR_VERBOSITY_LEVEL>4 fails
 
 function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and executes a rule [MAIN] with optional arguments
 {
@@ -38,6 +43,11 @@ function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and execu
     declare -gxr BAR_PWD="$PWD"            ## initial working directory
     declare -gxi BAR_VERBOSITY_LEVEL="${BAR_VERBOSITY_LEVEL:-2}"
     declare -gA  BAR_REQUIRE_LOADED
+    # empty arrays here in case the tty_lib is not loaded, the tty_lib will replace these
+    # shellcheck disable=2034
+    declare -gA TTYCTL TTYNIL
+    # shellcheck disable=2034
+    declare -gA TTYOUT TTYERR
 
     # bootstrap/load std_lib (which defines 'require')
     # shellcheck disable=SC1091
@@ -84,6 +94,8 @@ function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and execu
 
     # IDEA: ./bar [Rulefile] [Rule [Arguments]] [-- Rule [arguments]]..
     if rule_exists "$initial_rule"; then
+        trap 'rule_exists CLEANUP && { rule_eval CLEANUP || error "CLEANUP failed" ; }' EXIT
+
         rule_exists SETUP && {
             rule_eval SETUP || die "SETUP failed" ;
         }
@@ -99,7 +111,6 @@ function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and execu
             failure "$initial_rule" "$@"
         fi
 
-        rule_exists CLEANUP && { rule_eval CLEANUP || error "CLEANUP failed" ; }
         return $rc
     else
         die "No Barf/Pleasef file found in current directory and no rule defined.
@@ -161,7 +172,7 @@ function require
     trace "$*"
     declare -i rc=0
     local try_load=""
-    if [[ "$1" = "--try" ]]; then
+    if [[ "$1" = "--opt" ]]; then
         try_load=true
         shift
     fi
@@ -191,59 +202,72 @@ function require
     return $rc
 }
 
+# placeholder, overwritten by tty_lib when present
+function tty_newline { :; }
+
 function DBG ## [message..] - for print-style debugging, should not be present in production code
 {
-    echo -e "\033[1;37;41m  DBG:\033[0m $(source_info 1) $*" >&2
+    {
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[r_R]:-}${TTYERR[__B]:-}  DBG:${TTYERR[n]:-} $(source_info 1) $*"
+    } >&2
 }
 
 function die ## [message..] - prints 'message' to stderr and exits with failure
 {
     if (( BAR_VERBOSITY_LEVEL > 0 )); then
-        echo -e "\033[1;91mPANIC:\033[0m $(source_info 1) $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[R_B]:-}PANIC:${TTYERR[n]:-} $(source_info 1) $*"
+    fi >&2
     exit 1
 }
 
 function error ## [message..] - may print a error message to stderr and return failure
 {
     if (( BAR_VERBOSITY_LEVEL > 0 )); then
-        echo -e "\033[1;31mERROR:\033[0m $(source_info 1) $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[r_B]:-}ERROR:${TTYERR[n]:-} $(source_info 1) $*"
+    fi >&2
 }
 
 function warn ## [message..] - may print an warning to stderr
 {
     if (( BAR_VERBOSITY_LEVEL > 1 )); then
-        echo -e "\033[1;35m WARN:\033[0m $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[m_B]:-} WARN:${TTYERR[n]:-} $*" >&2
+    fi >&2
 }
 
 function note ## [message..] - may print an important notice to stderr
 {
     if (( BAR_VERBOSITY_LEVEL > 2 )); then
-        echo -e "\033[1;35m NOTE:\033[0m $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[m_B]:-} NOTE:${TTYERR[n]:-} $*"
+    fi >&2
 }
 
 function info ## [message..] - may print an informal message to stderr
 {
     if (( BAR_VERBOSITY_LEVEL > 3 )); then
-        echo -e "\033[1;34m INFO:\033[0m $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[b_B]:-} INFO:${TTYERR[n]:-} $*"
+    fi >&2
 }
 
 function debug ## [message..] - may print a debug message to stderr
 {
     if (( BAR_VERBOSITY_LEVEL > 4 )); then
-        echo -e "\033[1;36mDEBUG:\033[0m $(source_info 1) $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[c_B]:-}DEBUG:${TTYERR[n]:-} $(source_info 1) $*"
+    fi >&2
 }
 
 function trace ## [message] - may prints a trace message to stderr
 {
     if (( BAR_VERBOSITY_LEVEL > 5 )); then
-        echo -e "\033[1;96mTRACE:\033[0m $(source_info 1) $*" >&2
-    fi
+        tty_newline
+        echo "${TTYERR[ce]:-}${TTYERR[C_B]:-}TRACE:${TTYERR[n]:-} $(source_info 1) $*"
+    fi >&2
 }
 
 bar_main "$@"

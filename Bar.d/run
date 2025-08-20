@@ -1,8 +1,8 @@
 #!/bash
 
-declare -gx NICE_LEVEL=1                             #G The nice level 'run_test' uses
-declare -gx TIMEOUT_SECS=10                          #G Timeout for tests
-declare -gx MEMORY_KB=16777216                       #G Memory limit for tests
+declare -gx NICE_LEVEL="${NICE_LEVEL:-1}"            #G The nice level 'run_test' uses
+declare -gx TIMEOUT_SECS="${TIMEOUT_SECS:-300}"      #G Timeout for tests
+declare -gx MEMORY_KB="${MEMORY_KB:-33554432}"       #G Memory limit for tests
 
 function run_test # [-n|--nice LEVEL] [-m|--memory KB] [-t|--timeout SECS] [program] [args..] - runs a test in a resource limited subshell
 {
@@ -37,24 +37,3 @@ function run_test # [-n|--nice LEVEL] [-m|--memory KB] [-t|--timeout SECS] [prog
         return 1
     fi
 }
-
-function run_subcommand # commmand subcommand [command_args].. -- [subcommand_args].. - becomes 'command args subcommand args'
-{
-    local command="$1"
-    local subcommand="$2"
-    shift 2
-    local args=()
-    local has_dash_dash=
-    while [[ "$#" -gt 0 && "$1" != -- ]]; do
-        args+=("$1")
-        shift
-    done
-    [[ "${1:-}" = '--' ]] && { has_dash_dash=true; shift ;}
-
-    if [[ -n "$has_dash_dash" ]]; then
-        "$command" "${args[@]}" "$subcommand" "$@"
-    else
-        "$command" "$subcommand" "${args[@]}"
-    fi
-}
-

@@ -1,5 +1,7 @@
 #!/bash
 
+require --opt tty_lib
+
 # library of general functions
 
 # TODO: add [-s|--state "extrastate"]
@@ -66,22 +68,51 @@ function called_as
     return 1
 }
 
+# elusive progress notice
+function progress ## [message..] -
+{
+    [[ "${TERM:-dumb}" = "dumb" ]] && return 0
+    if (( BAR_CHECK_LEVEL > 0 )); then
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )) && {
+            tty_newline
+            tty_echo -n "${TTYERR[K_B]:-}  RUN: $*${TTYERR[cr]:-}${TTYERR[n]:-}"
+        }
+    else
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 1 )) && {
+            tty_newline
+            tty_echo -n "${TTYERR[K_B]:-}  RUN: $*${TTYERR[cr]:-}${TTYERR[n]:-}"
+        }
+    fi >&2
+}
+
 function success ## [message..] -
 {
     if (( BAR_CHECK_LEVEL > 0 )); then
-        (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )) && echo -e "\033[1;32mCHECK:\033[0m $*" >&2
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )) && {
+            tty_newline
+            echo -e "${TTYERR[ce]:-}${TTYERR[g_B]:-}CHECK:${TTYERR[n]:-} $*"
+        }
     else
-        (( "${BAR_VERBOSITY_LEVEL:-5}" > 1 )) && echo -e "\033[1;32m   OK:\033[0m $*" >&2
-    fi
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 1 )) && {
+            tty_newline
+            echo -e "${TTYERR[ce]:-}${TTYERR[g_B]:-}   OK:${TTYERR[n]:-} $*"
+        }
+    fi >&2
 }
 
 function failure ## [message..] -
 {
     if (( BAR_CHECK_LEVEL > 0 )); then
-        (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )) && echo -e "\033[1;90mCHECK: \033[9m$*\033[0m" >&2
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )) && {
+            tty_newline
+            echo -e "${TTYERR[ce]:-}${TTYERR[K_B]:-}CHECK: ${TTYERR[__S]:-}$*${TTYERR[n]:-}"
+        }
     else
-        (( "${BAR_VERBOSITY_LEVEL:-5}" > 1 )) && echo -e "\033[1;31m FAIL:\033[0m $*" >&2
-    fi
+        (( "${BAR_VERBOSITY_LEVEL:-5}" > 1 )) && {
+            tty_newline
+            echo -e "${TTYERR[ce]:-}${TTYERR[r_B]:-} FAIL:${TTYERR[n]:-} $*"
+        }
+    fi >&2
 }
 
 function uncond_call ## <rc> [message..] -
@@ -89,14 +120,14 @@ function uncond_call ## <rc> [message..] -
     declare -i rc="$1"
     shift
     if (( "${BAR_VERBOSITY_LEVEL:-5}" > 2 )); then
+        tty_newline
         if (( rc == 0 )); then
-            echo -e "\033[1;32m EVAL:\033[0m $*" >&2
+            echo -e "${TTYERR[ce]:-}${TTYERR[g_B]:-} EVAL:${TTYERR[n]:-} $*"
         else
-            echo -e "\033[1;90m EVAL:\033[0m $*" >&2
+            echo -e "${TTYERR[ce]:-}${TTYERR[K_B]:-} EVAL:${TTYERR[n]:-} $*"
         fi
-    fi
+    fi >&2
 }
-
 
 function rule_autoload ## <name>
 {
@@ -106,7 +137,7 @@ function rule_autoload ## <name>
     modname="${modname#has_}"
     modname="${modname#try_}"
     modname="${modname%%_*}"
-    require --try "$modname"
+    require --opt "$modname"
 
     # when $name exists as command or function then create a rule for that
     if ! rule_exists "$1" && command -v "$1" >/dev/null ; then
@@ -114,11 +145,6 @@ function rule_autoload ## <name>
     fi
     rule_exists "$1" || die "no rule, command or function '$1' defined"
 }
-
-
-
-
-
 
 # checks whenever a shell command is in PATH
 function is_command_installed

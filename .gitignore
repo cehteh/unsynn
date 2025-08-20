@@ -1,6 +1,7 @@
 /target
 Cargo.lock
 mutants.out*
-.test-*
 release-*
 .bar*
+*.lock
+.test*

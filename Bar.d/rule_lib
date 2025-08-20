@@ -4,9 +4,10 @@
 # library for the rule functions
 declare -g   BAR_CHECK_LEVEL=0         ## less alerting for check dependencies
 declare -gAx BAR_RULES                 ## discovered rules as name:"clauseidx.."
-declare -gAx BAR_RULES_RESULT          ## result "name args..":rc
-declare -gA  BAR_RULE_FLAGS=(          ## [r]everse [u]nsealed [a]lways
+declare -gAx BAR_RULES_RESULT          ## results "name":"hashes .." and "#hash":rc
+declare -gA  BAR_RULE_FLAGS=(          ## [r]everse [a]lways [m]eta [d]isjunct [m]meta [D]isabled
     [CLEANUP]="r"
+    [clause_local]="am"
 )
 declare -gax BAR_CLAUSES=()            ## clause bodies enumerated
 declare -gax BAR_CLAUSE_DEPS=()        ## dependencies for each clause
@@ -27,6 +28,12 @@ function rule () ## [[--rule-flag].. <name>:] [--clause-flag].. [[!]dep[?] [arg]
             ;;
         --disjunct)
             ruleflags+="d"
+            ;;
+        --meta)
+            ruleflags+="m"
+            ;;
+        --disable)
+            ruleflags+="D"
             ;;
         *)
             break;;
@@ -87,7 +94,7 @@ function rule () ## [[--rule-flag].. <name>:] [--clause-flag].. [[!]dep[?] [arg]
     fi
 
     if [[ -v BAR_RULES_RESULT[$name] ]]; then
-        die "Can not add clause '$name: ${deps[*]}' after rule got evaluated"
+        die "Can not add clause '$name:${deps[*]:+ ${deps[*]}}' after rule got evaluated"
     fi
 
     local ifs="$IFS"
@@ -131,7 +138,7 @@ function rule_delete
     fi
 
     unset "BAR_RULES[$name]"
-    unset "BAR_RULES_RESULT[$name]"
+    unset "BAR_RULE_FLAGS[$name]"
 }
 
 function rule_rename ## <oldname> <newname> - renames a rule
@@ -150,13 +157,57 @@ function rule_rename ## <oldname> <newname> - renames a rule
         return 1
     fi
 
-    if [[ -v BAR_RULES_RESULT[$name] ]]; then
-        error "Can not delete rule '$name' after rule got evaluated"
+    if [[ -v BAR_RULES_RESULT[$oldname] ]]; then
+        error "Can not rename rule '$oldname' after it got evaluated"
         return 1
     fi
 
     BAR_RULES["$newname"]="${BAR_RULES[$oldname]}"
     unset "BAR_RULES[$oldname]"
+    BAR_RULE_FLAGS["$newname"]="${BAR_RULE_FLAGS[$oldname]}"
+    unset "BAR_RULE_FLAGS[$oldname]"
+}
+
+function is_scalar
+{
+    # shellcheck disable=2155
+    local type="$(declare -p "$1")"
+    [[ $type == 'declare --'* || $type == 'declare -i'* || $type == 'declare -x'* ]]
+}
+
+function clause_local
+{
+    local var
+    local value
+    for var in "$@"; do
+        value="${var#*=}"
+        var="${var%%=*}"
+        if [[ -v "$var" ]]; then
+            is_scalar "$var" || die "only scalar variables can be clause_local"
+            CLAUSE_LOCAL[$var]="${!var}"
+        else
+            # using some magic here
+            CLAUSE_LOCAL[$var]="<<unset_clause_local_variable>>"
+        fi
+        if [[ -n "$value" ]]; then
+            eval "$var='$value'"
+        fi
+    done
+}
+
+function clause_local_restore
+{
+    local key
+    for key in "${!CLAUSE_LOCAL[@]}"; do
+        declare -n var="$key"
+        local value="${CLAUSE_LOCAL[$key]}"
+        if [[ "${value}" = "<<unset_clause_local_variable>>" ]]; then
+            unset "$key"
+        else
+            var="$value"
+        fi
+    done
+    unset CLAUSE_LOCAL
 }
 
 function rule_eval ## <name> [args..]
@@ -167,12 +218,17 @@ function rule_eval ## <name> [args..]
     local RULE_NAME="$1"
     shift
 
+    [[ "${BAR_RULE_FLAGS[$RULE_NAME]:-}" == *D* ]] && {
+        debug "skipping disabled rule $RULE_NAME"
+        return 0
+    }
+
     # shellcheck disable=2034
     local RULE_ARGS=("$@")
     rule_exists "$RULE_NAME" || rule_autoload "$RULE_NAME"
 
-    [[ -v BAR_RULES_RESULT["$rule_id"] ]] && {
-        rc="${BAR_RULES_RESULT[$rule_id]}"
+    [[ -v BAR_RULES_RESULT["#$rule_id"] ]] && {
+        rc="${BAR_RULES_RESULT[#$rule_id]}"
         if [[ "$rc" == pending ]]; then
             die "recursive rule $RULE_NAME"
         else
@@ -181,8 +237,9 @@ function rule_eval ## <name> [args..]
     }
 
     local evaluate_always=
+    BAR_RULES_RESULT["#$rule_id"]="pending"
+    BAR_RULES_RESULT["$RULE_NAME"]+="$rule_id "
     [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" == *a* ]] && evaluate_always=true
-    BAR_RULES_RESULT["$rule_id"]="pending"
 
     local clauses="${BAR_RULES[$RULE_NAME]}"
 
@@ -196,6 +253,9 @@ function rule_eval ## <name> [args..]
 
     local clause
     for clause in $clauses; do
+        [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" != *m* ]] && {
+            declare -A CLAUSE_LOCAL=()
+        }
         local skip=
         local dep
         local deps=()
@@ -235,6 +295,7 @@ function rule_eval ## <name> [args..]
                 skip=true
                 break
             else
+                progress "$RULE_NAME: $dep"
                 # shellcheck disable=2155
                 local dep_id="$(hash_args "$PWD $depname ${depargs[*]}")"
                 local dep_rc="${BAR_RULES_RESULT[$dep_id]:-}"
@@ -268,10 +329,11 @@ function rule_eval ## <name> [args..]
                     failure "$RULE_NAME: $dep"
                     [[ -n "$check" ]] && BAR_CHECK_LEVEL=$((BAR_CHECK_LEVEL-1))
                     if [[ -n "$evaluate_always" ]]; then
-                        unset "BAR_RULES_RESULT[$rule_id]"
+                        unset "BAR_RULES_RESULT[#$rule_id]"
                     else
-                        BAR_RULES_RESULT["$rule_id"]="$dep_rc"
+                        BAR_RULES_RESULT["#$rule_id"]="$dep_rc"
                     fi
+                    [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" != *m* ]] && clause_local_restore
                     return "$dep_rc"
                 else
                     success "$RULE_NAME: $dep"
@@ -289,20 +351,22 @@ function rule_eval ## <name> [args..]
             else
                 if [[ "$rc" != 0 || "${BAR_CLAUSE_FLAGS[$clause]}" = *c* ]]; then
                     if [[ -n "$evaluate_always" ]]; then
-                        unset "BAR_RULES_RESULT[$rule_id]"
+                        unset "BAR_RULES_RESULT[#$rule_id]"
                     else
-                        BAR_RULES_RESULT["$rule_id"]="$rc"
+                        BAR_RULES_RESULT["#$rule_id"]="$rc"
                     fi
+                    [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" != *m* ]] && clause_local_restore
                     return "$rc"
                 fi
             fi
         fi
+        [[ "${BAR_RULE_FLAGS[$RULE_NAME]}" != *m* ]] && clause_local_restore
     done
 
     if [[ -n "$evaluate_always" ]]; then
-        unset "BAR_RULES_RESULT[$rule_id]"
+        unset "BAR_RULES_RESULT[#$rule_id]"
     else
-        BAR_RULES_RESULT["$rule_id"]="$rc"
+        BAR_RULES_RESULT["#$rule_id"]="$rc"
     fi
     return "$rc"
 }
