@@ -80,12 +80,13 @@ rust syntax, this will be addressed by other crates.
 # Development
 
 unsynn is meant to evolve opportunistically. When you spot a problem or need a new feature
-feel free to open an [issue](https://git.pipapo.org/cehteh/unsynn/issues) or (prefered!) send
-a [PR](https://git.pipapo.org/cehteh/unsynn/pulls).
+feel free to open an [issue](https://radicle.xyz/guides/user#working-with-issues) or (prefered!) send
+a [PR](https://radicle.xyz/guides/user#working-with-patches).
 
 Commits and other git operations are augmented and validated with
-[cehgit](https://git.pipapo.org/cehteh/cehgit). For contributors it is recommened to enable
-cehgit too by calling `./.cehgit install-hook --all` within a checked out unsynn repository.
+[bar](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z3WhBdHt1VVNyeQ61zpY66pNzuSrP). For
+contributors it is recommened to enable bar too by calling `./bar activate`
+within a checked out unsynn repository.
 
 
 ## Contribution/Coding Guidelines
@@ -93,8 +94,14 @@ cehgit too by calling `./.cehgit install-hook --all` within a checked out unsynn
 Chances to get contributions merged increase when you:
 
  * Include documentation following the existing documentation practice. Write examples/doctests.
- * Passing `./.cehgit run` without errors or warnings.
- * Passing test-coverage with `cargo mutants`.
+ * Passing `./bar lints` is a absolute requirement, I am not even looking at contributions
+   that fail basic lint and formatting checks. Hint: try `./bar dwim` to apply formatting and
+   trivial fixes.
+ * Ideally passing `./bar` without errors or warnings. Although if some problems and errors
+   remain to be discussed then a WIP-PR failing tests is temporary acceptable.
+ * Passing test-coverage with `./bar cargo_mutants`.
+ * When you activated the githooks with './bar activate' then the policies for viable commits
+   are enforced automatically.
  * Implement reasonable complete things. Not everything needs to be included in a first
    version, but it must be usable.
 
