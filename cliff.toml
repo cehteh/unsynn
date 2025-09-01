@@ -23,7 +23,7 @@ body = """
         - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
             {% if commit.breaking %}[**breaking**] {% endif %}\
             {{ commit.message | upper_first | escape_xml }} \
-            [[commit](<REPO>/commit/{{ commit.id }})]
+            [[commit](<REPO>/commits/{{ commit.id }})]
     {% endfor %}
 {% endfor %}\n
 """
@@ -39,7 +39,7 @@ render_always = true
 # An array of regex based postprocessors to modify the changelog.
 postprocessors = [
     # Replace the placeholder <REPO> with a URL.
-    { pattern = '<REPO>', replace = "https://git.pipapo.org/cehteh/unsynn" },
+    { pattern = '<REPO>', replace = "https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C" },
 ]
 # render body even when there are no releases to process
 # render_always = true
@@ -76,12 +76,17 @@ commit_parsers = [
     { message = "^FIX:", group = "<!-- 020 -->🪳 Bug Fixes" },
     { message = "^CHANGE:", group = "<!-- 030 -->🔥 Breaking Changes" },
     { message = "^BREAK:", group = "<!-- 030 -->🔥 Breaking Changes" },
-    { message = "^DEPRECATE", group = "<!-- 040 -->🗑️ Deprecated Features" },
-    { message = "^REMOVE:", group = "<!-- 050 -->🗑️ Removed Feature" },
-    { message = "^REFACTOR", group = "<!-- 060 -->🚜 Refactor" },
+    { message = "^DEPRECATE", group = "<!-- 040 -->🪦 Deprecated Features" },
+    { message = "^REMOVE:", group = "<!-- 050 -->🪦 Removed Feature" },
+    { message = "^REFACTOR", group = "<!-- 060 -->⚒️ Refactor" },
     { message = "^PERF:", group = "<!-- 070 -->⚡ Performance improvement" },
     { message = "^DOC:", group = "<!-- 080 -->📚 Documentation" },
     { message = "^DOCFIX:", group = "<!-- 080 -->📚 Documentation fixed" },
+    { message = "^CHORE:", group = "<!-- 090 -->🧹 Maintenance" },
+    #{ message = "^BUG:", group = "<!-- 090 -->🪳 Known Bug" },
+    #{ message = "^WIP:", group = "<!-- 090 -->🔧 Work in Progress" },
+    #{ message = "^PLANNED:", group = "<!-- 090 -->💭 Planned/Ideas" },
+    #{ message = "^IDEA:", group = "<!-- 090 -->💭 Planned/Ideas" },
     { message = "^REVERT:", skip = true },
     { message = "^TEST:", skip = true },
     { message = "^RENAME:", skip = true },

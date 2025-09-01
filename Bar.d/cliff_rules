@@ -1,0 +1,6 @@
+#!/bash
+# shellcheck disable=2016
+
+rule is_cliff_installed: 'is_command_installed git-cliff'
+
+rule build_versioned_artifacts: is_cliff_installed? cliff_changelog
