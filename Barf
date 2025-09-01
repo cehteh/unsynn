@@ -46,11 +46,13 @@ rule commit-msg: is_git_main_branch? main_commit_results
 
 rule main_commit: \
      devel_commit \
+     'memodb_schedule test_expensive' \
      'memodb_schedule audit' \
      'memodb_schedule doc' \
      'memodb_schedule build'
 rule main_commit_results: \
      devel_commit_results \
+     'memodb_result test_expensive' \
      'memodb_result audit' \
      'memodb_result doc' \
      'memodb_result build'
@@ -62,12 +64,10 @@ rule commit-msg: is_git_devel_branch? devel_commit_results
 
 rule devel_commit: \
      feature_commit \
-     'memodb_schedule tests' \
-     'memodb_schedule test_expensive'
+     'memodb_schedule tests'
 rule devel_commit_results: \
      feature_commit_results \
-     'memodb_result tests' \
-     'memodb_result test_expensive'
+     'memodb_result tests'
 
 # commits and merges to feature branches
 rule pre-commit: is_git_feature_branch? feature_commit
