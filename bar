@@ -25,9 +25,7 @@
 
 # TODO: init as please  Pleasef.default
 
-# FIXME: BAR_VERBOSITY_LEVEL>4 fails
-
-function bar_main ## [Rulefile] [Rule [Arguments]] - loads a Barf file and executes a rule [MAIN] with optional arguments
+function bar_main ## [rulefile] [rule [arguments..]] - loads a Barf file and executes a rule [MAIN] with optional arguments
 {
     trace "$*"
     # shell sanity options
