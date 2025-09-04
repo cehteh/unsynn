@@ -27,6 +27,7 @@ rule fastchk: lints tests doc
 
 # automatically format fix code as much as possible and do a check
 rule dwim: fmt fix fastchk
+rule assist: 'watch dwim'
 
 # rules using this should be responsible to do only work that is necessary.
 rule PREPROCESS: fetch_resources build_assets
