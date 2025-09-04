@@ -1,13 +1,15 @@
 #!/bash
-#shellcheck disable=SC2016
+#shellcheck disable=2016,2034
 
-#
 # This is the default Barf rule file shipped with bar.
 # It enables almost all bells and whistles here and implements some opinionated defaults.
 # Please customize it for your project.
 #
 # the rules here ideally compose from std_rules and your custom rules.
 #
+
+# Don't shellcheck 'bar' files.
+SHELLCHECK_LS_FILES=":!bar :!Barf :!Bar.d"
 
 # default/MAIN
 rule lints tests doc build
@@ -25,9 +27,18 @@ rule fastchk: --conclusive is_git_wip_branch? lint_sources
 rule fastchk: --conclusive is_git_experimental_branch? lint_sources
 rule fastchk: lints tests doc
 
-# automatically format fix code as much as possible and do a check
-rule dwim: fmt fix fastchk
+# runs dwim below in a watcher. Beware: this edits your code
 rule assist: 'watch dwim'
+
+# automatically format fix code as much as possible and do a check
+rule dwim: !git_is_clean fmt fix fastchk
+
+
+# # mergeup
+# rule dwim: !git_is_clean up-rebase
+# 
+# rule up-rebase: -- note "UPMERGE!"
+
 
 # rules using this should be responsible to do only work that is necessary.
 rule PREPROCESS: fetch_resources build_assets
