@@ -1,6 +1,9 @@
 #!/bash
+# shellcheck disable=2016
 
-function init # --hidden|--update
+### Module to install, initialize and update bar itself.
+
+function init # --hidden|--update|--update-existing - initialize bar in a workdir.
 {
     # shellcheck disable=2155
     local origin="$(command -v bar)"
@@ -76,28 +79,40 @@ function init # --hidden|--update
     return 0
 }
 
-# shellcheck disable=2016
 rule init_update_gitignore: is_git_toplevel? -- '
      require --opt testdir
      git_add_ignore .bar\* \*.lock
      [[ -v TESTDIR_PREFIX ]] && git_add_ignore "$TESTDIR_PREFIX"\*
 '
 
+## Initialize bar in a workdir. This copies the main 'bar' script, a default 'Barf' and all
+## 'Bar.d/' modules to current directory. When the workdir is a git repository then
+## '.gitignore' is updated to exclude the files and directories 'bar' will use for
+## temporary/testing storage. A user may edit the 'Barf' file to suit the project/personal
+## preference.  Unneeded modules in 'Bar.d' can be deleted. When that is done the new/changed
+## files should be committed to version control.
 rule init: 'called_as? bar' -
 rule init: 'called_as? bar' init_update_gitignore
 rule init: '!called_as bar' -- error "not called as installed bar"
 
-rule init_update: 'called_as? bar' -- init --update
-rule init_update: 'called_as? bar' init_update_gitignore
-rule init_update: '!called_as bar' -- error "not called as installed bar"
-
+## Updates a initialized working tree. That is 'bar' itself will be updated when a newer
+## version is available and any module in 'Bar.d/' that exists in the local working tree will
+## be updated as well.  Barf will be left untouched.
 rule init_update_existing: 'called_as? bar' -- init --update-existing
 rule init_update_existing: 'called_as? bar' init_update_gitignore
 rule init_update_existing: '!called_as bar' -- error "not called as installed bar"
 
-# since the Barf is the users configuration we cant just update it
-# this 'a bit mouthful' rule will do a merge with the shipped Barf.default
-# but the user is required to fix conflicts.
+## Updates a initialized working tree. That is 'bar' itself will be updated when a newer
+## version is available and all modules including ones that are not present in 'Bar.d/' will
+## be updated as well.  Barf will be left untouched.
+rule init_update: 'called_as? bar' -- init --update
+rule init_update: 'called_as? bar' init_update_gitignore
+rule init_update: '!called_as bar' -- error "not called as installed bar"
+
+## Since the Barf is the users configuration we can't just update it this 'a bit mouthful'
+## rule will do a merge of the local './Barf' with the shipped 'Barf.default'.  This will
+## leave conflicts which have to be manually resolved. This is only useful when the shipped
+## when 'Barf' was not or only slightly edited.
 function init_update_merge_barf
 {
     # shellcheck disable=2155
@@ -121,9 +136,12 @@ function init_update_merge_barf
     fi
 }
 
-# install links in <prefix>
-function init_install # [prefix]
+function init_install ## [prefix] - install links in [prefix] or '~/.local'
 {
+    ## Bar is distributed by radicle/git. Usually it will exist somewhere in a users home
+    ## directory where it got checked out. Bar does rolling releases, it is continuously
+    ## improved. To make this checked out version available for use this 'init_install' will
+    ## create symlinks at the given [prefix] directory or in '~/.local' by default.
     local prefix="${1:-$HOME/.local}"
     shift
 
@@ -166,13 +184,4 @@ function init_install # [prefix]
         info "installed default $HOME/.Pleasef"
     fi
 }
-
-
-
-# # install links in <prefix>
-# function init_uninstall # <prefix>
-# {
-# }
-
-# PLANNED: init_install_module
 

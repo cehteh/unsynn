@@ -1,32 +1,56 @@
 #!/bash
 
+### Provides help, extracts documentation from modules
+###
+### Inline documentation uses two or three hash characters. Three '###' is used for file level
+### documentation to describe a file entirely. Two '##' are used in different contexts:
+###
+### Variable definitions that use the 'declare' keyword can use '##' at the end of the same
+### line to document the variable.
+###
+### Functions can be documented in the form 'function name ## arguments - description'.
+### Any lines following that start with optional white spaces followed by '##' and then
+### documentation text will append to the functions documentation.
+###
+### Rules are documented by lines starting with '##' followed by documentation text,
+### eventually followed by a rule/clause definition.
+###
+### Only variables, functions and rules that have doc comments are included in the output.
+
 function help
 {
-    less -R <<EOF
+    if is_command_installed less; then
+        less -R
+    elif is_command_installed more; then
+        more
+    else
+        cat
+    fi <<EOF
 
   bar -- BAshRulez the bash rule evaluator
 
 ABOUT
 
-  Bar is a command runner that decides the order and which commands to run by rules. It to
-  define rules that dependently and conditionally evaluate shell statements.  This is similar
-  to other tools such as 'make' or 'just' but adds some opinionated differences. There is
-  support for using bar as driver for githooks for automating workflows.
+  Bar is a command runner that determines the order of commands and which ones to run, based
+  on rules. It lets the user define rules that dependently and conditionally evaluate shell
+  statements.  This is similar to other tools such as 'make' or 'just' but adds some
+  opinionated differences. There is support for using bar as driver for githooks for
+  automating workflows.
 
   The notable differences to other similar tools are:
 
   * Rules in bar can have multiple clauses.
   * Normally rules are conjunctive, when a clause of a rule fails then the rule fails and not
     further evaluated.
-  * Rules can made disjunctive, then a rule succeeds on the first succeeding clause.
+  * Rules can be made disjunctive, then a rule succeeds on the first succeeding clause.
   * Clauses can be conditionally skipped.
   * The results of rules are cached. Normally rules are evaluated only once, although there is
     a form to define rules that always evaluate.
   * We have a module that can memorize commands persistently and schedule evaluation to the
     background. A later instance can pick up the results from this background evaluation.
 
-  When you read this because you seen 'bar' or '.bar' used in a repository then you may look
-  at INITIAL INSTALLATION below.
+  When you read this because you have seen 'bar' or '.bar' used in a repository then you may
+  look at INITIAL INSTALLATION below.
 
 
 QUICKSTART
@@ -35,7 +59,7 @@ QUICKSTART
 
    ./bar                # just runs whatever the maintainer decided as default
    ./bar watch          # watches the project for changes and runs the default
-   ./bar watch fastchk  # watches the project for changes and run fast checks
+   ./bar watch fastchk  # watches the project for changes and runs fast checks
    ./bar activate       # installs githooks and other local prep work
 
   When you want to install and use it in your own projects
@@ -66,7 +90,7 @@ INVOCATION AND SEMANTICS
     ./bar [rulefile] [rule [arguments..]]
     <symlink> [arguments..]
 
-  Starts by loading all initial modules (those which have underscores in their name) and the a
+  Starts by loading all initial modules (those which have underscores in their name) and the
   rulefile, which is either "Barf", "barf", ".Barf", ".barf" when called as 'bar' or "Pleasef"
   "pleasef" ".Pleasef" ".pleasef" "\$HOME/.Pleasef" when called as 'please' and when the first
   argument is not a file.
@@ -80,8 +104,8 @@ INVOCATION AND SEMANTICS
   located in different paths. This is a opinionated choice to make the module system
   self-contained and not depend on secondary locations.
 
-  Then the given rule (or MAIN) with the supplied arguments becomes evaluated. Finally if
-  exists a 'CLEANUP' rule is evaluated.
+  Then the given rule (or MAIN) with the supplied arguments becomes evaluated. Finally, if
+  a 'CLEANUP' rule exists, it is evaluated.
 
   The exit code of the invocation is the exit code of the main rule.
 
@@ -89,8 +113,65 @@ INVOCATION AND SEMANTICS
   people expect by default. Other useful rules like 'help' for this documentation are defined
   by modules.
 
-  When called by a symlink then the standard rulefile (as above) is loaded and instead 'MAIN'
-  a rule with the same name as the symlink is called with all arguments passed.
+  When called by a symlink, the standard rulefile is loaded and instead of ‘MAIN’, a rule with
+  the same name as the symlink is called with all arguments passed.
+
+
+INITIAL INSTALLATION
+
+  Bar can be invoked in different ways:
+
+  1. Installed in \$PATH:
+     To make this work it is best to clone bar locally and symlink the checked out files
+     to your '.local/' tree. This allows easy upgrades via git:
+
+     When you have radicle (https://radicle.xyz/) installed you can clone it with:
+
+       rad clone rad:z3WhBdHt1VVNyeQ61zpY66pNzuSrP
+
+     Otherwise it can be cloned by git with:
+
+       git clone https://seed.pipapo.org/z3WhBdHt1VVNyeQ61zpY66pNzuSrP.git bar
+
+     Then you can install it in your ~/.local tree with:
+
+       cd bar
+       ./bar init_install ~/.local/
+
+     This creates symlinks to 'bar', 'please', 'Bar.d', 'Barf.default', 'Please.default' in ~/.local
+     and symlinks 'Bar.d/*' to '~/.config/please/'.
+
+     Now 'bar' is installed, check it with 'bar help'
+
+  2. The local './.bar' initialized from above:
+     Since bar is a bash script, it’s easy to version and ship it with other software.
+     To initialize it in a current directory use either of:
+
+       bar init          # creates bar, Barf, Bar.d/
+       bar init --hidden # creates .bar, .Barf, .Bar.d/
+
+     After that Barf can be customized, unnecessary modules in Bar.d/ may be deleted.
+     Once that is done these files should be put under version control.
+
+     When the installed bar from 1. becomes updated then a local version can be updated by:
+
+       bar init --update
+
+     This only updates 'bar' and any existing modules in 'Bar.d/' but will not touch the
+     'Barf' file since that is meant for local customszation.
+
+       bar init_update_merge_barf
+
+     Will do a merge of the installed 'Barf' file with the local one. This *will* leave 3-way
+     conflict markers behind when there are changes. These must be manually resolved!
+
+     The updated files should then be committed to version control.
+
+  3. githooks symlinked from './.git/hooks/*' -> '../../bar'
+     'bar' has support to be used as githooks. This needs manual enabling. Individual hooks can be
+     enabled or disabled with 'bar githook_enable <hook>' and 'bar githook_disable <hook>'.
+     For existing projects using 'bar' a maintainer can setup rules to activate all necessary hooks.
+     This then can be activated by './bar activate'.
 
 
 GIT HOOK ACTIVATION
@@ -106,12 +187,11 @@ GIT HOOK ACTIVATION
 RULE SEMANTICS
 
   Rules are a named, ordered collection of clauses. They are considered pure with inputs being
-  the current directory name and the rules arguments. Note that the content of files is *not*
-  considered and the outcome of the rule should not depend on external variables. By being
-  pure rules are evaluated lazily, only once, the result of a rule is cached. This means that
-  rules, esp. the actions within the body must have deterministic sematics. For performance
-  reasons this is not enforced but one may observe surprising behavior when this requirement
-  is violated.
+  the current directory name and the rule's arguments. Note that the content of files is *not*
+  considered and the outcome of the rule should not depend on external variables. Rules are
+  evaluated lazily, only once; the result of a rule is cached. This means that rules, esp. the
+  actions within the body must have deterministic sematics. For performance reasons this is
+  not enforced but one may observe surprising behavior when this requirement is violated.
 
   Rules will be autoloaded on demand from modules in 'Bar.d/' (see below AUTOMATIC MODULE
   LOADING). For rules where this fails a fallback exits that creates an implicit rule for any
@@ -266,7 +346,7 @@ RULE DEFINITION SYNTAX
 
     If exist 'SETUP', 'PREPROCESS', 'POSTPROCESS' and 'CLEANUP' will be called.
      * SETUP
-       Should set up the environment for all subsequent evaluation. Setup rules
+       Should set up the environment for all subsequent evaluation. Rules in 'SETUP'
        should be self-sufficient and not expect a working environment yet.
        A failure here will abort bar.
      * PREPROCESS
@@ -305,7 +385,7 @@ MODULES
   a underscore in their name are loaded at startup. Modules with alphabetic names without
   underscores are lazy loaded on demand.
 
-  The first variant for modules that are iniitially loaded is used for modules that define
+  The first variant for modules that are initially loaded is used for modules that define
   helper functions that don't have associated rules or rules that are primarly used for
   checking conditions before delegating to the actual rules which do the work.
 
@@ -320,6 +400,11 @@ MODULES
   The module loader derives the module name from the rule name by removing any prefixes and
   suffixes. Thus the rules which shall trigger loading must follow the naming schema with the
   module name after the prefixes in the rule name.
+
+  Per convention 'name_rules' is a module that contains the rules (and few functions) that
+  that add clauses to other rules to make 'name' accessible. 'name_lib' contains support
+  functions other modules may use (with 'require name_lib') and 'name' are the autoloaded
+  functions and rules that implement the actual functionality of 'name'.
 
 
 AUTOMATIC MODULE LOADING
@@ -352,61 +437,14 @@ STANDARD RULES
   variable to a value. It can be used in a function as well esp when creating other metarules.
 
 
-INITIAL INSTALLATION
+MAIN API
 
-  Bar can be invoked in different ways:
+$(help_describe_files "$BAR_SELF")
 
-  1. Installed in \$PATH:
-     To make this work it is best to clone bar locally and symlink the checked out files
-     to your '.local/' tree. This allows easy upgrades via git:
 
-     When you have radicle (https://radicle.xyz/) installed you can clone it with:
+MODULE API/RULES
 
-       rad clone rad:z3WhBdHt1VVNyeQ61zpY66pNzuSrP
-
-     Otherwise it can be cloned by git with:
-
-       git clone https://seed.pipapo.org/z3WhBdHt1VVNyeQ61zpY66pNzuSrP.git bar
-
-     Then you can install it in your ~/.local tree with:
-
-       cd bar
-       ./bar init_install ~/.local/
-
-     This creates symlinks to 'bar', 'please', 'Bar.d', 'Barf.default', 'Please.default' in ~/.local
-     and symlinks 'Bar.d/*' to '~/.config/please/'.
-
-     Now 'bar' is installed, check it with 'bar help'
-
-  2. The local './.bar' initialized from above:
-     Since bar is a bash script its easy to version and ship it with other software.
-     To initialize it in a current directory use either of:
-
-       bar init          # creates bar, Barf, Bar.d/
-       bar init --hidden # creates .bar, .Barf, .Bar.d/
-
-     After that Barf can be customized, unnecessary modules in Bar.d/ may be deleted.
-     Once that is done these files should be put under version control.
-
-     When the installed bar from 1. becomes updated then a local version can be updated by:
-
-       bar init --update
-
-     This only updates 'bar' and any existing modules in 'Bar.d/' but will not touch the
-     'Barf' file since that is meant for local customszation.
-
-       bar init_update_merge_barf
-
-     Will do a merge of the installed 'Barf' file with the local one. This *will* leave 3-way
-     conflict markers behind when there are changes. These must be manually resolved!
-
-     The updated files should then be committed to version control.
-
-  3. githooks symlinked from './.git/hooks/*' -> '../../bar'
-     'bar' has support to be used as githooks. This needs manual enabling. Individual hooks can be
-     enabled or disabled with 'bar githook_enable <hook>' and 'bar githook_disable <hook>'.
-     For exiting projects using 'bar' a maintainer can setup rules to activate all necessary hooks.
-     This then can be activated by './bar activate'.
+$(help_describe_files "$BAR_DIR"/* )
 
 
 LICENSE
@@ -427,4 +465,149 @@ LICENSE
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 EOF
+}
+
+
+function help_describe_files
+{
+    local file
+    for file in "$@"; do
+        if help_describe_file "$file"; then
+            help_describe_variables "$file"
+            help_describe_functions "$file"
+            help_describe_rules "$file"
+        else
+            warn "$file has no top level doc"
+        fi
+    done
+}
+
+
+function help_describe_file
+{
+    awk '
+    function printout(text) {
+             out = out text "\n"
+    }
+
+    /^###/{
+        if (match($0, /^###( )?(.*)/, m)) {
+           printout( indent m[2])
+           indent="    "
+        }
+        next
+    }
+
+    END{
+        name = FILENAME
+        gsub(/^.*\//, "", name)
+        if (out != "") {
+           print "  " name " - " out
+        } else {
+           exit 1
+        }
+    }
+    ' "$1"
+}
+
+function help_describe_functions
+{
+    awk '
+    function printout(text) {
+             out = out text "\n"
+    }
+
+    /^.*function[ \t]+[A-Za-z_][A-Za-z0-9_]*[ \t]*##/ {
+      if (match($0, /^.*function[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*## (((.*) )?- )?(.*)$/, m)) {
+        printout()
+        printout("      " m[1] " " m[4])
+        printout("        " m[5])
+        next
+      }
+    }
+
+    /^[ \t]+##.*/ {
+      sub(/^.*##[ ]?/, "")
+      printout("        " $0)
+      next
+    }
+
+    END{
+        if (out != "") {
+           print "    Functions:"
+           print out
+        }
+    }
+    ' "$1"
+}
+
+function help_describe_rules
+{
+    awk '
+
+    function printout(text) {
+             out = out text "\n"
+    }
+
+    /^rule([ \t]+[A-Za-z_-][A-Za-z0-9_-]*)+:/ {
+      if (descr != "" ) {
+         if (match($0, /^rule([ \t](--[a-z_-]*)?)+([A-Za-z_-][A-Za-z0-9_-]*:)/, m)) {
+            printout("      " m[3])
+            printout(descr)
+            descr=""
+         }
+      }
+      next
+    }
+
+    /^##/ {
+      sub(/^##[ ]?/, "")
+      descr = descr "        " $0 "\n"
+      next
+    }
+
+    {
+      descr = ""
+      next
+    }
+
+    END{
+        if (out != "") {
+           print "    Rules:"
+           print ""
+           print out
+        }
+    }
+    ' "$1"
+}
+
+
+
+function help_describe_variables
+{
+    awk '
+    function printout(text) {
+             out = out text "\n"
+    }
+
+    /declare[ \t]+.*##/ {
+      if (match($0, /declare[ \t]+(-([a-zA-Z]+))? ([A-Za-z_][A-Za-z0-9_]*)(="(.*)")?[ \t]*## (.*)$/, m)) {
+        printout("")
+        printout("      " m[3] " (" m[2] ")")
+        printout("        " m[6])
+        if (m[4] != "") {
+           printout("        Default: " m[5])
+        }
+        next
+      }
+    }
+
+    END{
+        if (out != "") {
+           #print ""
+           print "    Variables:"
+           print out
+        }
+    }
+    ' "$1"
 }
