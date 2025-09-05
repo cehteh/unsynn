@@ -170,6 +170,10 @@ use crate::*;
 ///         SimpleAccessor {fn get(&self) -> bool {self.flag}}
 ///     }
 ///
+///     // Marker traits or traits that have blanket implementations can
+///     // be implemented by a comma separated list
+///     impl TestMarker for i32, u32, i64, u64;
+///
 ///     // normal rust syntax, passthough trait impl
 ///     impl SimpleAccessor for bool {fn get(&self) -> bool {*self}}
 /// }
@@ -187,6 +191,7 @@ macro_rules! unsynn {
     (trait $name:ident{}) => {};
     (impl { $($trait:ident $semicolon_or_block:tt)+ }) => {};
     (impl $trait:ident for $type:ty {$body:tt}) => {};
+    (impl $trait:ident for $($type:ty),+;) => {};
     (fn $function:ident($params:tt) {$body:tt}) => {};
     (use $($path:path)+ $(as $alias:ident)?) => {};
     (keyword $name:ident = keyword_or_group;) => {};
@@ -557,16 +562,46 @@ macro_rules! unsynn{
         $(#[$attribute:meta])*
         impl$(<$($generic:ident$(: $constraint:ident $(+ $constraints:ident)*)?),*$(,)?>)?
         $trait:ident$(<$($traitgenparam:ident),*$(,)?>)?
-        for $type:ty;
+        for $($type:ty),+;
+        $($cont:tt)*
+    ) => {
+        $crate::unsynn!{
+            @impl_markers(
+                $(#[$attribute])*
+                impl$(<$($generic$(: $constraint $(+ $constraints)*)?),*>)?
+                $trait$(<$($traitgenparam),*$(,)?>)?
+            )
+            $($type),+,
+        }
+        // next item
+        $crate::unsynn!{$($cont)*}
+    };
+
+    // impl Marker for Many, Types, At, Once;
+    (
+        @impl_markers(
+            $(#[$attribute:meta])*
+            impl$(<$($generic:ident$(: $constraint:ident $(+ $constraints:ident)*)?),*$(,)?>)?
+            $trait:ident$(<$($traitgenparam:ident),*$(,)?>)?
+        )
+        $type:ty,
         $($cont:tt)*
     ) => {
         $(#[$attribute])*
         impl$(<$($generic$(: $constraint $(+ $constraints)*)?),*>)?
         $trait$(<$($traitgenparam),*$(,)?>)?
-        for $type {}
-        // next item
-        $crate::unsynn!{$($cont)*}
+        for $type{}
+
+        $crate::unsynn!{
+            @impl_markers(
+                $(#[$attribute])*
+                impl$(<$($generic$(: $constraint $(+ $constraints)*)?),*>)?
+                $trait$(<$($traitgenparam),*$(,)?>)?
+            )
+            $($cont)*
+        }
     };
+    (@impl_markers($($_:tt)*)) => {};
 
     // fn passthough
     (
