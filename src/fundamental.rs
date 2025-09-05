@@ -503,6 +503,47 @@ impl ToTokens for Invalid {
     }
 }
 
+/// A unit that can not be parsed. This is useful as diagnostic placeholder for parsers that
+/// are (yet) unimplemented. The `nonparseable` feature flag controls if `Parser` and `ToTokens`
+/// will be implemented for it. This is useful in release builds that should not have any
+/// `NonParseable` left behind.
+///
+///
+/// # Panics
+///
+/// Only when the `nonparseable` feature flag is set:
+///
+/// * `NonParseable` will panic when calling [`Parser::parser()`].
+/// * `NonParseable` tokens can not be emitted and will panic when calling [`ToTokens::to_tokens()`].
+///
+/// Otherwise `Parser` and `ToTokens` are not implemented and will result in a compile time error.
+///
+/// # Example
+///
+/// ```should_panic
+/// # use unsynn::*;
+/// let mut tokens = "something".to_token_iter();
+/// let nonparseable: NonParseable = tokens.parse().unwrap();
+/// ```
+#[derive(Debug, Clone)]
+pub struct NonParseable;
+
+#[cfg(feature = "nonparseable")]
+impl Parser for NonParseable {
+    #[inline]
+    fn parser(_tokens: &mut TokenIter) -> Result<Self> {
+        unimplemented!("`NonParseable` can not be parsed")
+    }
+}
+
+#[cfg(feature = "nonparseable")]
+impl ToTokens for NonParseable {
+    #[inline]
+    fn to_tokens(&self, _tokens: &mut TokenStream) {
+        unimplemented!("`NonParseable` can not be converted to tokens")
+    }
+}
+
 /// Succeeds when the next token does not match `T`. **Will not consume any tokens.** Usually
 /// this has to be followed with a conjunctive match such as `Cons<Except<T>, U>` or followed
 /// by another entry in a struct or tuple.

@@ -120,7 +120,7 @@ let ast = "CALC 10+1-2*3+4/5*100 ;".to_token_iter()
 
 # Feature Flags
 
-* `hash_keywords`  
+* `hash_keywords`:  
   This enables hash tables for larger keyword groups.  This is **enabled by default** since it
   guarantees fast lookup in all use-cases and the extra dependency it introduces is very
   small. Nevertheless this feature can be disabled when keyword grouping is not or rarely used
@@ -128,6 +128,13 @@ let ast = "CALC 10+1-2*3+4/5*100 ;".to_token_iter()
   implementation. Note that the implementation already optimizes the cases where only one or
   only a few keywords are in a group.
 
-* `docgen`  
+* `docgen`:  
   The [`unsynn!{}`], [`keyword!{}`] and [`operator!{}`] macros will automatically generate
   some additional docs. This is **enabled by default**.
+
+* `nonparsable`:  
+  This enables the implementation of `Parser` and `ToTokens` for the [`NonParsable`]
+  type. When not set, any use of it will result in a compile error. One may disable this for
+  release builds to prevent any `NonParsable` left used in the code, thus checking for
+  completeness (`NonParseable` is used for marking unimplemented types) and avoiding potential
+  panics at runtime. This is **enabled by default**, consider to disable it in release builds.
