@@ -58,6 +58,7 @@ where
     /// input. This error must be a [`Error`]. User code will parse a grammar by calling
     /// [`Parse::parse_all()`], [`Parse::parse()`] or [`Parse::parse_with()`] which will call
     /// this method within a transaction and roll back on error.
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parser(tokens: &mut TokenIter) -> Result<Self>;
 }
 
@@ -81,6 +82,7 @@ where
     /// When the parser returns an error the transaction is rolled back and the error is
     /// returned.
     #[inline]
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parse(tokens: &mut TokenIter) -> Result<Self> {
         tokens.transaction(Self::parser)
     }
@@ -93,6 +95,7 @@ where
     /// When the parser returns an error or there are tokens left in the stream the
     /// transaction is rolled back and a error is returned.
     #[inline]
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parse_all(tokens: &mut TokenIter) -> Result<Self> {
         tokens
             .transaction(Cons::<Self, EndOfStream>::parser)
@@ -144,6 +147,7 @@ where
     ///
     /// When the parser or the closure returns an error, the transaction is rolled back and
     /// the error is returned.
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parse_with<T>(
         tokens: &mut TokenIter,
         f: impl FnOnce(Self, &mut TokenIter) -> Result<T>,
@@ -164,14 +168,17 @@ impl<T: Parser> Parse for T {}
 /// for crating an iterator that can be used for parsing.
 pub trait ToTokens {
     /// Write `&self` to the given [`TokenStream`].
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn to_tokens(&self, tokens: &mut TokenStream);
 
     /// Convert `&self` into a [`TokenIter`] object.
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn to_token_iter(&self) -> TokenIter<'_> {
         self.to_token_stream().into_iter().into()
     }
 
     /// Convert `self` into a [`TokenIter`] object.
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn into_token_iter<'a>(self) -> TokenIter<'a>
     where
         Self: Sized,
@@ -180,6 +187,7 @@ pub trait ToTokens {
     }
 
     /// Convert `&self` into a [`TokenStream`] object.
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn to_token_stream(&self) -> TokenStream {
         let mut tokens = TokenStream::new();
         self.to_tokens(&mut tokens);
@@ -189,6 +197,7 @@ pub trait ToTokens {
     /// Convert `self` into a [`TokenStream`] object.
     #[inline]
     #[mutants::skip]
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn into_token_stream(self) -> TokenStream
     where
         Self: Sized,
@@ -199,6 +208,7 @@ pub trait ToTokens {
     /// Convert `&self` into a [`String`] object.  This is mostly used in the test suite to
     /// compare the outputs.  When the input is a `&str` then this parses it and returns a
     /// normalized [`String`].
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn tokens_to_string(&self) -> String {
         self.to_token_stream().to_string()
     }
@@ -251,10 +261,12 @@ impl std::fmt::Display for dyn ToTokens {
 pub trait IParse: private::Sealed {
     /// Parse a value from the iterator. This is a convenience method that calls
     /// [`Parse::parse()`].
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parse<T: Parse>(self) -> Result<T>;
 
     /// Parse a value from the iterator. This is a convenience method that calls
     /// [`Parse::parse_all()`].
+    #[cfg_attr(feature = "trait_methods_track_caller", track_caller)]
     fn parse_all<T: Parse>(self) -> Result<T>;
 }
 

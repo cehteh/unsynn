@@ -138,3 +138,10 @@ let ast = "CALC 10+1-2*3+4/5*100 ;".to_token_iter()
   release builds to prevent any `NonParsable` left used in the code, thus checking for
   completeness (`NonParseable` is used for marking unimplemented types) and avoiding potential
   panics at runtime. This is **enabled by default**, consider to disable it in release builds.
+
+* `trait_methods_track_caller`:  
+  Adds `#[track_caller]` to `Parse`, `Parser`, `IParse` and `ToTokens` trait methods. The idea
+  here is to make unsynn more transparent in case of a panic and point closer to the users
+  code that caused the problem. This has a neglible performance impact and is a experimental
+  feature. When it has some bad side effects, please report it. This is **enabled by
+  default**.
