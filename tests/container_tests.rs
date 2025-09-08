@@ -51,27 +51,56 @@ fn test_vec_delimited() {
 }
 
 #[test]
-fn test_delimitedvec() {
-    // note that the missing comma stops parsing
-    let mut token_iter = " foo , bar baz ".to_token_iter();
+fn test_delimitedvec_optional() {
+    // The missing comma stops parsing
+    let mut token_iter = "foo, bar baz".to_token_iter();
 
-    let vec = CommaDelimitedVec::<Ident>::parse(&mut token_iter)
-        .unwrap()
-        .0;
+    let vec = CommaDelimitedVec::<Ident>::parse(&mut token_iter).unwrap();
+    assert_eq!(vec.len(), 2);
     assert_eq!(vec[0].value.to_string(), "foo");
     assert!(vec[0].delimiter.is_some());
     assert_eq!(vec[1].value.to_string(), "bar");
     assert!(vec[1].delimiter.is_none());
+}
+
+#[test]
+fn test_delimitedvec_mandatory() {
+    // Trailing Semicolons are mandatory by default
+    let mut token_iter = "foo; bar; baz".to_token_iter();
+
+    let vec = SemicolonDelimitedVec::<Ident>::parse(&mut token_iter).unwrap();
     assert_eq!(vec.len(), 2);
+    assert_eq!(vec[0].value.to_string(), "foo");
+    assert!(vec[0].delimiter.is_some());
+    assert_eq!(vec[1].value.to_string(), "bar");
+    assert!(vec[1].delimiter.is_some());
+}
+
+#[test]
+fn test_delimitedvec_forbidden() {
+    // PathSep forbids a trailing '::' by default
+    let mut token_iter = "foo::bar baz".to_token_iter();
+
+    let vec = PathSepDelimitedVec::<Ident>::parse(&mut token_iter).unwrap();
+    assert_eq!(vec.len(), 2);
+    assert_eq!(vec[0].value.to_string(), "foo");
+    assert!(vec[0].delimiter.is_some());
+    assert_eq!(vec[1].value.to_string(), "bar");
+    assert!(vec[1].delimiter.is_none());
+}
+
+#[test]
+fn test_delimitedvec_forbidden_fail() {
+    // PathSep forbids a trailing '::' by default
+    let mut token_iter = "foo::bar::".to_token_iter();
+    let _ = PathSepDelimitedVec::<Ident>::parse(&mut token_iter).unwrap_err();
 }
 
 #[test]
 fn test_nothingdelimitedvec() {
     let mut token_iter = " foo bar baz ".to_token_iter();
 
-    let vec = DelimitedVec::<Ident, Nothing>::parse(&mut token_iter)
-        .unwrap()
-        .0;
+    let vec = DelimitedVec::<Ident, Nothing>::parse(&mut token_iter).unwrap();
     assert_eq!(vec[0].value.to_string(), "foo");
     assert!(vec[0].delimiter.is_some());
     assert_eq!(vec[1].value.to_string(), "bar");
@@ -84,7 +113,7 @@ fn test_nothingdelimitedvec() {
 fn test_repeats() {
     let mut token_iter = " foo bar baz ".to_token_iter();
 
-    let vec = Exactly::<2, Ident>::parse(&mut token_iter).unwrap().0;
+    let vec = Exactly::<2, Ident>::parse(&mut token_iter).unwrap();
     assert_eq!(vec.len(), 2);
     assert_eq!(vec[0].value.to_string(), "foo");
     assert_eq!(vec[1].value.to_string(), "bar");
@@ -122,7 +151,7 @@ fn test_delimited_vec_ranged_repeats() {
 
     // Test valid case
     let result = DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter, 2, 4).unwrap();
-    assert_eq!(result.0.len(), 3);
+    assert_eq!(result.len(), 3);
 
     // Test error case for too few elements
     let mut token_iter = "a,".to_token_iter();

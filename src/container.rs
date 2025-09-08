@@ -7,7 +7,7 @@ use crate::{
     Semicolon, ToTokens, TokenIter, TokenStream,
 };
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, marker::PhantomData, rc::Rc};
 
 /// Zero or One of T.
 impl<T: Parse> Parser for Option<T> {
@@ -260,52 +260,156 @@ impl<T: std::fmt::Debug, S: std::fmt::Debug> std::fmt::Debug for LazyVec<T, S> {
     }
 }
 
-/// Since the delimiter in [`Delimited<T,D>`] is optional a [`Vec<Delimited<T,D>>`] would parse
-/// consecutive values even without delimiters. [`DelimitedVec<T,D>`] will stop parsing after
-/// the first value without a delimiter.
+/// Policy for the delimiter of the last element in a sequence.
+#[allow(non_snake_case)]
+pub mod TrailingDelimiter {
+    /// The delimiter at the end must be present `a; b; c;`.
+    #[derive(Copy, Clone, Debug)]
+    pub struct Mandatory;
+
+    /// The delimiter at the end is optional `a, b` or `a, b,`.
+    #[derive(Copy, Clone, Debug)]
+    pub struct Optional;
+
+    /// There must be no delimiter at the end `a::b`.
+    #[derive(Copy, Clone, Debug)]
+    pub struct Forbidden;
+}
+
+/// Since the delimiter in [`Delimited<T,D>`] is optional a [`Vec<Delimited<T,D>>`] would
+/// parse consecutive values even without delimiters. [`DelimitedVec<T, D, MIN, MAX, P>`] will
+/// stop parsing by MIN/MAX number of elements and depending on the policy defined by `P`
+/// which can be one of [`TrailingDelimiter`].
 #[derive(Clone)]
-pub struct DelimitedVec<T, D>(pub Vec<Delimited<T, D>>);
+pub struct DelimitedVec<
+    T,
+    D,
+    P = TrailingDelimiter::Optional,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+>(Vec<Delimited<T, D>>, PhantomData<P>);
 
-impl<T, D> DelimitedVec<T, D> {
-    /// Creates a new empty `DelimitedVec`.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use unsynn::*;
-    /// let empty: DelimitedVec<Ident, Comma> = DelimitedVec::new();
-    /// assert_tokens_eq!(empty, "");
-    /// ```
-    #[must_use]
-    pub const fn new() -> Self {
-        Self(Vec::new())
-    }
-}
-
-impl<T, D> Default for DelimitedVec<T, D> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl<T: Parse, D: Parse> Parser for DelimitedVec<T, D> {
+impl<T: Parse, D: Parse, const MIN: usize, const MAX: usize> Parser
+    for DelimitedVec<T, D, TrailingDelimiter::Optional, MIN, MAX>
+{
     fn parser(tokens: &mut TokenIter) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
         let mut output = Vec::new();
+        let mut at = tokens.clone().next();
         while let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
+            at = tokens.clone().next();
             let done = delimited.delimiter.is_none();
             output.push(delimited);
-            if done {
+            #[allow(unused_comparisons)]
+            if done || output.len() >= MAX {
                 break;
             }
         }
-        Ok(Self(output))
+
+        #[allow(unused_comparisons)]
+        if output.len() >= MIN {
+            Ok(Self(output, PhantomData))
+        } else {
+            Error::other(
+                at,
+                tokens,
+                format!(
+                    "Expected at least {MIN} elements in DelimitedVec<{}, {}, {MIN}, {MAX}, {:?}> but got only {}",
+                    std::any::type_name::<T>(),
+                    std::any::type_name::<D>(),
+                    TrailingDelimiter::Optional,
+                    output.len(),
+                ),
+            )
+        }
+    }
+}
+
+impl<T: Parse + ToTokens, D: Parse, const MIN: usize, const MAX: usize> Parser
+    for DelimitedVec<T, D, TrailingDelimiter::Mandatory, MIN, MAX>
+{
+    fn parser(tokens: &mut TokenIter) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
+        let mut output = Vec::new();
+        let at = tokens.clone().next();
+        #[allow(unused_comparisons)]
+        while let Ok(delimited) = Delimited::<T, D>::parse_with(tokens, |d, tokens| {
+            if d.delimiter.is_some() {
+                Ok(d)
+            } else {
+                Error::unexpected_token(d.value.to_token_iter().next(), tokens)
+            }
+        }) {
+            output.push(delimited);
+            if output.len() >= MAX {
+                break;
+            }
+        }
+
+        #[allow(unused_comparisons)]
+        if output.len() >= MIN {
+            Ok(Self(output, PhantomData))
+        } else {
+            Error::other(
+                at,
+                tokens,
+                format!(
+                    "Expected at least {MIN} elements in DelimitedVec<{}, {}, {MIN}, {MAX}, {:?}> but got only {}",
+                    std::any::type_name::<T>(),
+                    std::any::type_name::<D>(),
+                    TrailingDelimiter::Optional,
+                    output.len(),
+                ),
+            )
+        }
+    }
+}
+
+impl<T: Parse + ToTokens, D: Parse, const MIN: usize, const MAX: usize> Parser
+    for DelimitedVec<T, D, TrailingDelimiter::Forbidden, MIN, MAX>
+{
+    fn parser(tokens: &mut TokenIter) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
+        let mut output = Vec::new();
+        let at = tokens.clone().next();
+
+        while let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
+            let done = delimited.delimiter.is_none();
+            output.push(delimited);
+            if done || output.len() >= MAX {
+                break;
+            }
+        }
+
+        #[allow(unused_comparisons)]
+        if output.len() >= MIN {
+            if let Some(last) = output.last() {
+                if last.delimiter.is_some() {
+                    Error::unexpected_token(last.value.to_token_iter().next(), tokens)?;
+                }
+            }
+            Ok(Self(output, PhantomData))
+        } else {
+            Error::other(
+                        at,
+                        tokens,
+                        format!(
+                            "Expected at least {MIN} elements in DelimitedVec<{}, {}, {MIN}, {MAX}, {:?}> but got only {}",
+                            std::any::type_name::<T>(),
+                            std::any::type_name::<D>(),
+                            TrailingDelimiter::Optional,
+                            output.len(),
+                        ),
+                    )
+        }
     }
 }
 
 /// Converts a [`DelimitedVec<T, D>`] into a [`Vec<T>`].
-/// This loses all delimiters, which may have been stateful (`Either` or other enums).
-impl<T, D> From<DelimitedVec<T, D>> for Vec<T> {
-    fn from(delimited_vec: DelimitedVec<T, D>) -> Self {
+/// This loses all delimiters, which may have been stateful (eg. `Either`).
+impl<T, D, P, const MIN: usize, const MAX: usize> From<DelimitedVec<T, D, P, MIN, MAX>> for Vec<T> {
+    fn from(delimited_vec: DelimitedVec<T, D, P, MIN, MAX>) -> Self {
+        const { assert!(MIN <= MAX) };
         delimited_vec
             .0
             .into_iter()
@@ -314,14 +418,22 @@ impl<T, D> From<DelimitedVec<T, D>> for Vec<T> {
     }
 }
 
-impl<T: ToTokens, D: ToTokens> ToTokens for DelimitedVec<T, D> {
+impl<T: ToTokens, D: ToTokens, P, const MIN: usize, const MAX: usize> ToTokens
+    for DelimitedVec<T, D, P, MIN, MAX>
+{
     fn to_tokens(&self, tokens: &mut TokenStream) {
         self.0.iter().for_each(|value| value.to_tokens(tokens));
     }
 }
 
-impl<T: Parse, D: Parse> RangedRepeats for DelimitedVec<T, D> {
+impl<T: Parse, D: Parse, const MIN: usize, const MAX: usize> RangedRepeats
+    for DelimitedVec<T, D, TrailingDelimiter::Optional, MIN, MAX>
+{
     fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
+        // PLANNED: maybe Error here, needs a new OutOfRange error code
+        assert!(MIN <= min);
+        assert!(MAX >= max);
         let mut output = Vec::with_capacity(min);
         let mut at = tokens.clone().next();
         for _ in 0..max {
@@ -338,7 +450,7 @@ impl<T: Parse, D: Parse> RangedRepeats for DelimitedVec<T, D> {
         }
 
         if output.len() >= min {
-            Ok(Self(output))
+            Ok(Self(output, PhantomData))
         } else {
             Error::other(
                 at,
@@ -349,7 +461,82 @@ impl<T: Parse, D: Parse> RangedRepeats for DelimitedVec<T, D> {
     }
 }
 
-impl<T, D> IntoIterator for DelimitedVec<T, D> {
+impl<T: Parse, D: Parse, const MIN: usize, const MAX: usize> RangedRepeats
+    for DelimitedVec<T, D, TrailingDelimiter::Mandatory, MIN, MAX>
+{
+    fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
+        // PLANNED: maybe Error here, needs a new OutOfRange error code
+        assert!(MIN <= min);
+        assert!(MAX >= max);
+        let mut output = Vec::with_capacity(min);
+        let mut at = tokens.clone().next();
+        for _ in 0..max {
+            at = tokens.clone().next();
+            if let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
+                if delimited.delimiter.is_none() {
+                    // PLANNED: better error here
+                    return Error::other(at, tokens, "missing mandatory delimiter".to_string());
+                }
+                output.push(delimited);
+            } else {
+                break;
+            }
+        }
+
+        if output.len() >= min {
+            Ok(Self(output, PhantomData))
+        } else {
+            Error::other(
+                at,
+                tokens,
+                format!("less than {} elements, got {}", min, output.len()),
+            )
+        }
+    }
+}
+
+impl<T: Parse + ToTokens, D: Parse, const MIN: usize, const MAX: usize> RangedRepeats
+    for DelimitedVec<T, D, TrailingDelimiter::Forbidden, MIN, MAX>
+{
+    fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
+        const { assert!(MIN <= MAX) };
+        // PLANNED: maybe Error here, needs a new OutOfRange error code
+        assert!(MIN <= min);
+        assert!(MAX >= max);
+        let mut output = Vec::with_capacity(min);
+        let mut at = tokens.clone().next();
+        for _ in 0..max {
+            at = tokens.clone().next();
+            if let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
+                let done = delimited.delimiter.is_none();
+                output.push(delimited);
+                if done {
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+
+        if output.len() >= min {
+            if let Some(last) = output.last() {
+                if last.delimiter.is_some() {
+                    Error::unexpected_token(last.value.to_token_iter().next(), tokens)?;
+                }
+            }
+            Ok(Self(output, PhantomData))
+        } else {
+            Error::other(
+                at,
+                tokens,
+                format!("less than {} elements, got {}", min, output.len()),
+            )
+        }
+    }
+}
+
+impl<T, D, const MIN: usize, P, const MAX: usize> IntoIterator for DelimitedVec<T, D, P, MIN, MAX> {
     type Item = Delimited<T, D>;
     type IntoIter = std::vec::IntoIter<Self::Item>;
 
@@ -358,15 +545,17 @@ impl<T, D> IntoIterator for DelimitedVec<T, D> {
     }
 }
 
-impl<T, D> std::ops::Deref for DelimitedVec<T, D> {
+impl<T, D, P, const MIN: usize, const MAX: usize> std::ops::Deref
+    for DelimitedVec<T, D, P, MIN, MAX>
+{
     type Target = Vec<Delimited<T, D>>;
     fn deref(&self) -> &Self::Target {
         &self.0
     }
 }
 
-/// Creates a `DelimitedVec` from a iterator over T and default constructed delimiters.
-///
+/// Creates a `DelimitedVec` from a iterator over T and default constructed delimiters with mandatory
+/// trailing delimiter.
 ///
 /// # Example
 ///
@@ -374,12 +563,57 @@ impl<T, D> std::ops::Deref for DelimitedVec<T, D> {
 /// # use unsynn::*;
 /// let mut token_iter = "a b c d".into_token_iter();
 /// let chars: Vec<Ident> = token_iter.parse().unwrap();
-/// let comma_delimited: CommaDelimitedVec<Ident> = chars.into_iter().collect();
+/// let comma_delimited: CommaDelimitedVec<Ident, TrailingDelimiter::Mandatory>
+///                      = chars.into_iter().collect();
+/// assert_tokens_eq!(comma_delimited, "a, b, c, d,");
+/// ```
+impl<T, D: Default, const MIN: usize, const MAX: usize> FromIterator<T>
+    for DelimitedVec<T, D, TrailingDelimiter::Mandatory, MIN, MAX>
+{
+    fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
+        let iter = iter.into_iter();
+        let mut v: Vec<Delimited<T, D>> = Vec::with_capacity(iter.size_hint().0);
+        for value in iter {
+            v.push(Delimited {
+                value,
+                delimiter: Some(D::default()),
+            });
+        }
+
+        Self(v, PhantomData)
+    }
+}
+
+/// A `DelimitedVec` with mandatory trailing delimiter can be zero-cost converted to one with
+/// optional delimiter.
+impl<T, D, const MIN: usize, const MAX: usize>
+    From<DelimitedVec<T, D, TrailingDelimiter::Mandatory, MIN, MAX>>
+    for DelimitedVec<T, D, TrailingDelimiter::Optional, MIN, MAX>
+{
+    fn from(input: DelimitedVec<T, D, TrailingDelimiter::Mandatory, MIN, MAX>) -> Self {
+        Self(input.0, PhantomData)
+    }
+}
+
+/// Creates a `DelimitedVec` from a iterator over T and default constructed delimiters without
+/// trailing delimiter.
+///
+/// # Example
+///
+/// ```
+/// # use unsynn::*;
+/// let mut token_iter = "a b c d".into_token_iter();
+/// let chars: Vec<Ident> = token_iter.parse().unwrap();
+/// let comma_delimited: CommaDelimitedVec<Ident, TrailingDelimiter::Forbidden>
+///                      = chars.into_iter().collect();
 /// assert_tokens_eq!(comma_delimited, "a, b, c, d");
 /// ```
-impl<T, D: Default> FromIterator<T> for DelimitedVec<T, D> {
+impl<T, D: Default, const MIN: usize, const MAX: usize> FromIterator<T>
+    for DelimitedVec<T, D, TrailingDelimiter::Forbidden, MIN, MAX>
+{
     fn from_iter<I: IntoIterator<Item = T>>(iter: I) -> Self {
-        let mut v: Vec<Delimited<T, D>> = Vec::new();
+        let iter = iter.into_iter();
+        let mut v: Vec<Delimited<T, D>> = Vec::with_capacity(iter.size_hint().0);
         for value in iter {
             if let Some(last) = v.last_mut() {
                 last.delimiter = Some(D::default());
@@ -390,128 +624,114 @@ impl<T, D: Default> FromIterator<T> for DelimitedVec<T, D> {
             });
         }
 
-        Self(v)
+        Self(v, PhantomData)
+    }
+}
+
+/// A `DelimitedVec` with forbidden trailing delimiter can be zero-cost converted to one with
+/// optional delimiter.
+impl<T, D, const MIN: usize, const MAX: usize>
+    From<DelimitedVec<T, D, TrailingDelimiter::Forbidden, MIN, MAX>>
+    for DelimitedVec<T, D, TrailingDelimiter::Optional, MIN, MAX>
+{
+    fn from(input: DelimitedVec<T, D, TrailingDelimiter::Forbidden, MIN, MAX>) -> Self {
+        Self(input.0, PhantomData)
     }
 }
 
 #[mutants::skip]
-impl<T: std::fmt::Debug, D: std::fmt::Debug> std::fmt::Debug for DelimitedVec<T, D> {
+impl<
+        T: std::fmt::Debug,
+        D: std::fmt::Debug,
+        P: std::fmt::Debug,
+        const MIN: usize,
+        const MAX: usize,
+    > std::fmt::Debug for DelimitedVec<T, D, P, MIN, MAX>
+{
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_tuple(&format!(
-            "DelimitedVec<{}, {}>",
+            "DelimitedVec<{}, {}, {}, {MIN}, {MAX}>",
             std::any::type_name::<T>(),
-            std::any::type_name::<D>()
+            std::any::type_name::<D>(),
+            std::any::type_name::<P>()
         ))
         .field(&self.0)
         .finish()
     }
 }
 
-/// Vector of `T` delimited by `,`
-pub type CommaDelimitedVec<T> = DelimitedVec<T, Comma>;
-/// Vector of `T` delimited by `;`
-pub type SemicolonDelimitedVec<T> = DelimitedVec<T, Semicolon>;
-/// Vector of `T` delimited by `::`
-pub type PathSepDelimitedVec<T> = DelimitedVec<T, PathSep>;
-/// Vector of `T` delimited by `.`
-pub type DotDelimitedVec<T> = DelimitedVec<T, Dot>;
-/// Vector of `T` delimited by `:`
-pub type ColonDelimitedVec<T> = DelimitedVec<T, Colon>;
+/// `DelimitedVec` of `T` delimited by `,` with `P` as policy for the last delimiter.
+pub type CommaDelimitedVec<
+    T,
+    P = TrailingDelimiter::Optional,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+> = DelimitedVec<T, Comma, P, MIN, MAX>;
 
-/// Like `DelimitedVec<T,D>` but with a minimum and maximum (inclusive) number of elements.
-/// Parsing will succeed when at least the minimum number of elements is reached and stop at
-/// the maximum number.  The delimiter `D` defaults to [`Nothing`] to parse sequences which
-/// don't have delimiters.
-#[derive(Clone)]
-pub struct Repeats<const MIN: usize, const MAX: usize, T, D = Nothing>(pub Vec<Delimited<T, D>>);
+/// `DelimitedVec` of `T` delimited by `;` with `P` as policy for the last delimiter.
+pub type SemicolonDelimitedVec<
+    T,
+    P = TrailingDelimiter::Mandatory,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+> = DelimitedVec<T, Semicolon, P, MIN, MAX>;
 
-impl<const MIN: usize, const MAX: usize, T: Parse, D: Parse> Parser for Repeats<MIN, MAX, T, D> {
-    fn parser(tokens: &mut TokenIter) -> Result<Self> {
-        let mut output = Vec::new();
-        let mut at = tokens.clone().next();
-        while let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
-            at = tokens.clone().next();
-            let done = delimited.delimiter.is_none();
-            output.push(delimited);
-            #[allow(unused_comparisons)]
-            if done || output.len() >= MAX {
-                break;
-            }
-        }
+/// `DelimitedVec` of `T` delimited by `.` with `P` as policy for the last delimiter.
+pub type DotDelimitedVec<
+    T,
+    P = TrailingDelimiter::Optional,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+> = DelimitedVec<T, Dot, P, MIN, MAX>;
 
-        #[allow(unused_comparisons)]
-        if output.len() >= MIN {
-            Ok(Self(output))
-        } else {
-            Error::other(
-                at,
-                tokens,
-                format!(
-                    "less than MIN Repeats<MIN={MIN}, MAX={MAX}, {}, {}>, got {} repeats",
-                    std::any::type_name::<T>(),
-                    std::any::type_name::<D>(),
-                    output.len()
-                ),
-            )
-        }
-    }
-}
+/// `DelimitedVec` of `T` delimited by `:` with `P` as policy for the last delimiter.
+pub type ColonDelimitedVec<
+    T,
+    P = TrailingDelimiter::Optional,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+> = DelimitedVec<T, Colon, P, MIN, MAX>;
 
-impl<const MIN: usize, const MAX: usize, T: ToTokens, D: ToTokens> ToTokens
-    for Repeats<MIN, MAX, T, D>
-{
-    fn to_tokens(&self, tokens: &mut TokenStream) {
-        self.0.iter().for_each(|value| value.to_tokens(tokens));
-    }
-}
+/// `DelimitedVec` of `T` delimited by `::` with `P` as policy for the last delimiter.
+pub type PathSepDelimitedVec<
+    T,
+    P = TrailingDelimiter::Forbidden,
+    const MIN: usize = 0,
+    const MAX: usize = { usize::MAX },
+> = DelimitedVec<T, PathSep, P, MIN, MAX>;
 
-/// Converts a `[Repeats<MIN, MAX, T, D>`] into a [`Vec<T>`].
-/// As with [`DelimitedVec`] this loses the potentially stateful delimiters.
-impl<const MIN: usize, const MAX: usize, T, D> From<Repeats<MIN, MAX, T, D>> for Vec<T> {
-    fn from(repeats: Repeats<MIN, MAX, T, D>) -> Self {
-        repeats
-            .0
-            .into_iter()
-            .map(|delimited| delimited.value)
-            .collect()
-    }
-}
-
-impl<const MIN: usize, const MAX: usize, T, D> IntoIterator for Repeats<MIN, MAX, T, D> {
-    type Item = Delimited<T, D>;
-    type IntoIter = std::vec::IntoIter<Self::Item>;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.0.into_iter()
-    }
-}
-
-#[mutants::skip]
-impl<const MIN: usize, const MAX: usize, T: std::fmt::Debug, D: std::fmt::Debug> std::fmt::Debug
-    for Repeats<MIN, MAX, T, D>
-{
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple(&format!(
-            "Repeats<{MIN}, {MAX}, {}, {}>",
-            std::any::type_name::<T>(),
-            std::any::type_name::<D>()
-        ))
-        .field(&self.0)
-        .finish()
-    }
-}
+/// `DelimitedVec<T,D>` with a minimum and maximum (inclusive) number of elements at first
+/// without defaults.  Parsing will succeed when at least the minimum number of elements is
+/// reached and stop at the maximum number.  The delimiter `D` defaults to [`Nothing`] to
+/// parse sequences which don't have delimiters.
+pub type Repeats<
+    const MIN: usize,
+    const MAX: usize,
+    T,
+    D = Nothing,
+    P = TrailingDelimiter::Optional,
+> = DelimitedVec<T, D, P, MIN, MAX>;
 
 /// Any number of T delimited by D or [`Nothing`]
-pub type Any<T, D = Nothing> = Repeats<0, { usize::MAX }, T, D>;
+pub type Any<T, D = Nothing, P = TrailingDelimiter::Optional> = Repeats<0, { usize::MAX }, T, D, P>;
+
 /// One or more of T delimited by D or [`Nothing`]
-pub type Many<T, D = Nothing> = Repeats<1, { usize::MAX }, T, D>;
+pub type Many<T, D = Nothing, P = TrailingDelimiter::Optional> =
+    Repeats<1, { usize::MAX }, T, D, P>;
+
 /// Zero or one of T delimited by D or [`Nothing`]
-pub type Optional<T, D = Nothing> = Repeats<0, 1, T, D>;
+pub type Optional<T, D = Nothing, P = TrailingDelimiter::Optional> = Repeats<0, 1, T, D, P>;
+
 /// Exactly N of T delimited by D or [`Nothing`]
-pub type Exactly<const N: usize, T, D = Nothing> = Repeats<N, N, T, D>;
+pub type Exactly<const N: usize, T, D = Nothing, P = TrailingDelimiter::Optional> =
+    Repeats<N, N, T, D, P>;
+
 /// At most N of T delimited by D or [`Nothing`]
-pub type AtMost<const N: usize, T, D = Nothing> = Repeats<0, N, T, D>;
+pub type AtMost<const N: usize, T, D = Nothing, P = TrailingDelimiter::Optional> =
+    Repeats<0, N, T, D, P>;
+
 /// At least N of T delimited by D or [`Nothing`]
-pub type AtLeast<const N: usize, T, D = Nothing> = Repeats<N, { usize::MAX }, T, D>;
+pub type AtLeast<const N: usize, T, D = Nothing, P = TrailingDelimiter::Optional> =
+    Repeats<N, { usize::MAX }, T, D, P>;
 
 // PLANNED: needs https://github.com/rust-lang/rust/issues/96097 impl<const N: usize, T: Parse> Parser for [T;N] {
