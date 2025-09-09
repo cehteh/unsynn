@@ -147,9 +147,15 @@ use crate::*;
 /// # use unsynn::*;
 /// unsynn!{
 ///     // Marker traits can be defined in a block
-///     trait {
+///     // with visibility at the whole block
+///     pub trait {
 ///         TestMarker;
 ///         TestMarker2;
+///     }
+///     // or per item
+///     trait {
+///         pub MarkerPub;
+///         MarkerPrivate;
 ///     }
 ///
 ///     // ending with a semicolon, supertraits are supported
@@ -513,6 +519,16 @@ macro_rules! unsynn{
     // TODO: generics
 
     // marker trait blocks
+    (
+        $pub:vis trait {
+            $($(#[$attribute:meta])* $name:ident$(: $super:ident $(+ $supers:ident)*)?);+$(;)?
+        }
+        $($cont:tt)*
+    ) => {
+        $($(#[$attribute])* $pub trait $name$(: $super $(+ $supers)*)? {})+
+        // next item
+        $crate::unsynn!{$($cont)*}
+    };
     (
         trait {
             $($(#[$attribute:meta])* $pub:vis $name:ident$(: $super:ident $(+ $supers:ident)*)?);+$(;)?
