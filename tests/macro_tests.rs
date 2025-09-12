@@ -28,6 +28,13 @@ unsynn! {
     {
         t: T
     }
+
+    struct GenericStructWithLifetime<A: 'static + Eq>{a: A}
+    struct GenericTupleStructWithLifetime<A: 'static + Eq>(A);
+    enum GenericEnumWithLifetime<A: 'static + Eq>{
+        A(A)
+    }
+
 }
 
 // Bug in 0.0.17, parsing Enum::Two consumes the Plus token
