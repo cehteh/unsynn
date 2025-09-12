@@ -1,0 +1,15 @@
+pre_plan:
+  - action: cargo_fetch
+plan:
+  #- action: cargo_fmt
+  #- action: cargo_clippy
+  #- action: cargo_test
+  - action: shell
+    shell: |
+      export CARGO_TARGET_DIR=/workspace/cache
+      export CARGO_HOME=/workspace/deps
+      export HOME=/root
+      export PATH="/root/.cargo/bin:/root/.radicle/bin:$PATH"
+      export CARGO_NET_OFFLINE=true
+      # lets see if 'bar' works
+      ./bar
