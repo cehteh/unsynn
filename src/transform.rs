@@ -140,6 +140,27 @@ impl<T: std::fmt::Debug> std::fmt::Debug for Insert<T> {
 /// ```
 pub type OrDefault<T, D = T> = Either<T, Insert<D>>;
 
+/// Parse-skip a `T` and inserts a `U` in place. This is a zero sized type.
+pub type Replace<T, U> = Cons<Skip<T>, Insert<U>>;
+
+/// Parse a `T` and replace it with its default value. This is a zero sized type.  It can be
+/// used for no allocation replacement elements in a `Vec` since it has a optimization for
+/// zero-sized-types where it wont allocate any memory but just act as counter then.
+///
+/// # Example
+///
+/// ```
+/// # use unsynn::*;
+/// let mut token_iter = "..........".to_token_iter();
+///
+/// let parsed = <Vec<AsDefault<Dot>>>::parser(&mut token_iter).unwrap();
+/// assert_eq!(parsed.len(), 10);
+/// // Vec's ZST optimization at work:
+/// assert_eq!(parsed.capacity(), usize::MAX);
+/// assert_tokens_eq!(parsed, ". . . . . . . . . .");
+/// ```
+pub type AsDefault<T> = Replace<T, T>;
+
 /// Swaps the order of two entities.
 ///
 /// # Example
