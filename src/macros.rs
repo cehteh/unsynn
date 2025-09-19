@@ -152,7 +152,8 @@ use crate::*;
 /// # use unsynn::*;
 /// unsynn!{
 ///     // Marker traits can be defined in a block
-///     // with visibility at the whole block
+///     // with attributes and visibility at the whole block
+///     #[doc = "This is a marker trait"] // applies to each item
 ///     pub trait {
 ///         TestMarker;
 ///         TestMarker2;
@@ -526,25 +527,42 @@ macro_rules! unsynn{
 
     // marker trait blocks
     (
+        $(#[$attributeall:meta])*
         $pub:vis trait {
             $($(#[$attribute:meta])* $name:ident$(: $super:ident $(+ $supers:ident)*)?);+$(;)?
         }
         $($cont:tt)*
     ) => {
-        $($(#[$attribute])* $pub trait $name$(: $super $(+ $supers)*)? {})+
+        $crate::unsynn!{@expand_marker_trait($(#[$attributeall])*)
+            $({$(#[$attribute])* $pub $name$(: $super $(+ $supers)*)?})+
+        }
         // next item
         $crate::unsynn!{$($cont)*}
     };
     (
+        $(#[$attributeall:meta])*
         trait {
             $($(#[$attribute:meta])* $pub:vis $name:ident$(: $super:ident $(+ $supers:ident)*)?);+$(;)?
         }
         $($cont:tt)*
     ) => {
-        $($(#[$attribute])* $pub trait $name$(: $super $(+ $supers)*)? {})+
+        $crate::unsynn!{@expand_marker_trait($(#[$attributeall])*)
+            $({$(#[$attribute])* $pub $name$(: $super $(+ $supers)*)?})+
+        }
         // next item
         $crate::unsynn!{$($cont)*}
     };
+    (
+        @expand_marker_trait($(#[$attributeall:meta])*)
+        {$(#[$attribute:meta])* $pub:vis $name:ident$(: $super:ident $(+ $supers:ident)*)?}
+        // next item
+        $($cont:tt)*
+    ) => {
+        $(#[$attributeall])* $(#[$attribute])* $pub trait $name$(: $super $(+ $supers)*)? {}
+        $crate::unsynn!{@expand_marker_trait($(#[$attributeall])*) $($cont)*}
+    };
+    (@expand_marker_trait($(#[$attributeall:meta])*)) => {};
+
     // marker trait definitions with ; at the end
     (
         $(#[$attribute:meta])* $pub:vis trait $name:ident$(: $super:ident $(+ $supers:ident)*)?;
