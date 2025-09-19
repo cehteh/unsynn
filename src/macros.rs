@@ -1194,7 +1194,7 @@ macro_rules! keyword{
 
         impl $crate::Parser for $name {
             fn parser(tokens: &mut $crate::TokenIter) -> $crate::Result<Self> {
-                use $crate::Parse;
+                use $crate::{Parse, RefineErr};
                 let at = tokens.clone().next();
                 $crate::CachedIdent::parse_with(tokens, |ident, tokens| {
                     if $($not)? Self::matches(ident.as_str()) {
@@ -1261,7 +1261,8 @@ macro_rules! keyword{
     (@default $name:ident $str:literal) => {
         impl Default for $name {
             fn default() -> Self {
-                Self(CachedIdent::parse(&mut $str.to_token_iter()).unwrap())
+                use $crate::{ToTokens, Parse};
+                Self($crate::CachedIdent::parse(&mut $str.to_token_iter()).unwrap())
             }
         }
     };
