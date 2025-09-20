@@ -385,10 +385,15 @@ pub mod combinator;
 #[doc(inline)]
 pub use combinator::*;
 
-// transformers
+// parse time transformers
 pub mod transform;
 #[doc(inline)]
 pub use transform::*;
+
+// dynamic transformers
+pub mod dynamic;
+#[doc(inline)]
+pub use dynamic::*;
 
 // helpers for the keyword macro
 #[doc(hidden)]
