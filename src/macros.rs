@@ -281,14 +281,14 @@ macro_rules! unsynn{
             $($variants:tt)*
         }
     ) => {
-        // The actual enum definition is written as given
+        // The actual enum definition
         #[derive(Debug)]
         $(#[$attribute])* $pub enum $name
         $(<$($generic$(: $($lt +)? $constraint $(+ $constraints)*)? $(= $default)?),*>)?
         $(where
             $($where: $($wlt +)? $wherebound $(+ $wherebounds)*),*)?
         {
-            $($variants)*
+            $crate::unsynn!{@enum_expand_variant $($variants)*}
         }
 
         impl$(<$($generic: $($($lt +)?)? $crate::Parser $(+ $constraint $(+ $constraints)*)?),*>)? $crate::Parser
@@ -315,6 +315,40 @@ macro_rules! unsynn{
             }
         }
     };
+
+    (
+        @enum_expand_variant
+        $(#[$attrs:meta])* $variant:ident()
+        $(, $($cont:tt)*)?
+    ) => {
+        $(#[$attrs])* $variant($variant),
+        $crate::unsynn!{@enum_expand_variant $($($cont)*)?}
+    };
+    (
+        @enum_expand_variant
+        $(#[$attrs:meta])* $variant:ident($($tuple:tt)*)
+        $(, $($cont:tt)*)?
+    ) => {
+        $(#[$attrs])* $variant($($tuple)*),
+        $crate::unsynn!{@enum_expand_variant $($($cont)*)?}
+    };
+    (
+        @enum_expand_variant
+        $(#[$attrs:meta])* $variant:ident{$($members:tt)*}
+        $(, $($cont:tt)*)?
+    ) => {
+        $(#[$attrs])* $variant{$($members)*},
+        $crate::unsynn!{@enum_expand_variant $($($cont)*)?}
+    };
+    (
+        @enum_expand_variant
+        $(#[$attrs:meta])* $variant:ident
+        $(, $($cont:tt)*)?
+    ) => {
+        $(#[$attrs])* $variant,
+        $crate::unsynn!{@enum_expand_variant $($($cont)*)?}
+    };
+    (@enum_expand_variant) => {};
 
     // normal structs
     (
