@@ -34,6 +34,10 @@ use crate::*;
 /// *parsing* a enum that is optional one can add a variant like `None(Nothing)` at the end
 /// (at the end is important, because Nothing always matches).
 ///
+/// The `unsynn!{}` macro is still a declarative macro and is somewhat limited in what it can
+/// do. We extend it as needed and provide some convenient rust syntax extensions, but some
+/// standard rust syntax is just hard to impossible to support.
+///
 ///
 /// ## Example
 ///

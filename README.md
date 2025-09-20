@@ -133,7 +133,7 @@ let ast = "CALC 10+1-2*3+4/5*100 ;".to_token_iter()
   some additional docs. This is **enabled by default**.
 
 * `nonparsable`:  
-  This enables the implementation of `Parser` and `ToTokens` for the [`NonParsable`]
+  This enables the implementation of `Parser` and `ToTokens` for the [`NonParseable`]
   type. When not set, any use of it will result in a compile error. One may disable this for
   release builds to prevent any `NonParsable` left used in the code, thus checking for
   completeness (`NonParseable` is used for marking unimplemented types) and avoiding potential

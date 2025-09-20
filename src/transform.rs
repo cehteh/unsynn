@@ -1,5 +1,5 @@
 //! This module contains the transforming parsers. This are the parsers that add, remove,
-//! replace or reorder Tokens.
+//! replace or reorder Tokens while parsing.
 
 #[allow(clippy::wildcard_imports)]
 use crate::*;
@@ -140,7 +140,7 @@ impl<T: std::fmt::Debug> std::fmt::Debug for Insert<T> {
 /// ```
 pub type OrDefault<T, D = T> = Either<T, Insert<D>>;
 
-/// Parse-skip a `T` and inserts a `U` in place. This is a zero sized type.
+/// Parse-skip a `T` and inserts a `U: Default` in place. This is a zero sized type.
 pub type Replace<T, U> = Cons<Skip<T>, Insert<U>>;
 
 /// Parse a `T` and replace it with its default value. This is a zero sized type.  It can be
