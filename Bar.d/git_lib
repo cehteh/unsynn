@@ -56,6 +56,24 @@ function git_branch_name ## Returns the branch name that is checked out, dies wh
     memo git branch --show-current
 }
 
+function git_branch_find ## [patterns].. - lists branches matching the given patterns
+{
+   git branch --list --format="%(refname:short)" "$@"
+}
+
+function git_branch_find_one ## [patterns].. - lists the matching the given patterns, fails when there are more than one
+{
+    local branches
+    mapfile branches < <(git_branch_find "$@")
+    [[ ${#branches[*]} != 1 ]] && return 1
+    echo "${branches[0]}"
+}
+
+function git_is_ancestor ## [patterns].. - checks if the current branch is a ancestor of the one branch matching the patterns
+{
+    git merge-base --is-ancestor "$(git_branch_find_one "$@")" "$(git_branch_name)"
+}
+
 # TODO: rename git_dir_hash or similar
 function git_tree_hash ## [git-ls-files-opts].. - Returns a sha1 hash over the current directory
 {
@@ -82,3 +100,34 @@ function git_add_ignore ## [patterns..] - Adds new ignore patterns to '.gitignor
         fi
     done
 }
+
+function git_parse_worktrees # [main [dirs [branches [heads]]]] - Parses git worktrees into variables provided by the caller
+{
+    ## - main:     variable storing the main worktree
+    ## - dirs:     associative array storing 'branch:directory'
+    ## - branches: associative array storing 'directory:branch'
+    ## - heads:    associative array storing 'directory:head'
+    iset "${1:-}" ""
+    iset "${2:-}"
+    iset "${3:-}"
+    iset "${4:-}"
+
+    local key value dir head
+    while read -r key value; do
+        case "$key" in
+        worktree)
+            dir="$value"
+            [[ -n "${1:-}" && -z "${!1}" ]] && iset "$1" "$value"
+            ;;
+        HEAD)
+            head="$value"
+            ;;
+        branch)
+            iset "${2:-}[${value##*/}]" "$dir"
+            iset "${3:-}[$dir]" "${value##*/}"
+            iset "${4:-}[$dir]" "$head"
+            ;;
+        esac
+    done < <(git worktree list --porcelain)
+}
+
