@@ -37,13 +37,13 @@ function memo ## [-c|-d] [cmd args..].. - memoize the result/stdout/stderr of co
         echo -n "${MEMO_STDERR[$key]}" 1>&2
         return ${MEMO_RC["$key"]}
     elif [[ $# -ge 1 ]]; then
-        touch "/tmp/$key.stdout" "/tmp/$key.stderr"
+        touch "$TMPDIR/$key.stdout" "$TMPDIR/$key.stderr"
         local rc=0
-        eval "$*" > >(tee "/tmp/$key.stdout") 2> >(tee "/tmp/$key.stderr" 1>&2) || rc=$?
+        eval "$*" > >(tee "$TMPDIR/$key.stdout") 2> >(tee "$TMPDIR/$key.stderr" 1>&2) || rc=$?
         MEMO_RC["$key"]=$rc
-        MEMO_STDOUT["$key"]=$(<"/tmp/$key.stdout")
-        MEMO_STDERR["$key"]=$(<"/tmp/$key.stderr")
-        rm "/tmp/$key.stdout" "/tmp/$key.stderr"
+        MEMO_STDOUT["$key"]=$(<"$TMPDIR/$key.stdout")
+        MEMO_STDERR["$key"]=$(<"$TMPDIR/$key.stderr")
+        rm "$TMPDIR/$key.stdout" "$TMPDIR/$key.stderr"
         return "$rc"
     fi
 }
@@ -176,4 +176,26 @@ function hash_args ## <arguments..> - returns the sha1hash of all supplied argum
     # shellcheck disable=SC2155
     local hash="$(sha1sum <<<"$*")"
     echo "${hash:0:40}"
+}
+
+function iset ## <target> [values].. - indirect assign values to a variable given by name, assigns to an array when more values are given.
+{
+    ## When target is empty or '[*]' (missing name) then this is a no-op. Otherwise target
+    ## must be a declared variable When no values are given then target is cleared.
+    [[ -z "${1:-}" || "$1" = "["*"]" ]] && return 0
+
+    local target="$1"
+    shift
+    declare -p "${target%\[*\]}" &>/dev/null || {
+        error "$target is not defined"
+        return 1
+    }
+
+    if (( $# == 0 )); then
+        eval "$target=()"
+    elif (( $# == 1 )); then
+        printf -v "$target" '%s' "${1:-}"
+    else
+        eval "$target=( \"\$@\" )"
+    fi
 }
