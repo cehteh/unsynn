@@ -260,7 +260,9 @@ impl<T: std::fmt::Debug, S: std::fmt::Debug> std::fmt::Debug for LazyVec<T, S> {
     }
 }
 
-/// Policy for the delimiter of the last element in a sequence.
+/// Policy for the delimiter of the last element in a sequence.  Note that delimiters are
+/// after some element, for cases where you have leading delimiters you need to define
+/// grammars that start with `Delimiter` or `Option<Delimiter>`.
 #[allow(non_snake_case)]
 pub mod TrailingDelimiter {
     /// The delimiter at the end must be present `a; b; c;`.
