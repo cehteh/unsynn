@@ -13,6 +13,13 @@ pub enum ErrorKind {
     NoError,
     /// Parser failed.
     UnexpectedToken,
+    /// `RangedRepeats` with invalid bound.
+    OutOfRange {
+        /// The min/max bound that failed
+        have: usize,
+        /// The MIN/MAX defined in the type
+        want: usize,
+    },
     /// Something else failed which can be formatted as `String`.
     Other {
         /// explanation what failed
@@ -106,6 +113,24 @@ impl Error {
         })
     }
 
+    /// Create a `Result<T>::Err(Error{ kind: ErrorKind::OutOfRange })` error at a token iter position.
+    /// Takes the failed token (if available) and a reference to the `TokenIter` past the error.
+    #[allow(clippy::missing_errors_doc)]
+    pub fn out_of_range<const LIM: usize, T>(
+        have: usize,
+        at: Option<TokenTree>,
+        after: &TokenIter,
+    ) -> Result<T> {
+        Err(Error {
+            kind: ErrorKind::OutOfRange { have, want: LIM },
+            expected: std::any::type_name::<T>(),
+            refined: None,
+            at,
+            after: Some(after.clone().into_inner_iter()),
+            pos: after.token_count(),
+        })
+    }
+
     /// Create a `Result<T>::Err(Error{ kind: ErrorKind::Other })` error.  Takes the failed
     /// token (if available), a reference to the `TokenIter` past the error and a `String`
     /// describing the error.
@@ -184,6 +209,13 @@ impl std::fmt::Debug for Error {
                     OptionPP(&self.at.as_ref().map(|s| s.span().start()))
                 )
             }
+            ErrorKind::OutOfRange { have, want } => {
+                write!(
+                    f,
+                    "RangedRepeats out of bounds: expected {want}, requested {have} at {:?}",
+                    OptionPP(&self.at.as_ref().map(|s| s.span().start()))
+                )
+            }
             ErrorKind::Other { reason } => {
                 write!(
                     f,
@@ -219,6 +251,13 @@ impl std::fmt::Display for Error {
                     "Unexpected token: expected {}, found {:?} at {:?}",
                     self.expected_type_name(),
                     OptionPP(&self.at),
+                    OptionPP(&self.at.as_ref().map(|s| s.span().start()))
+                )
+            }
+            ErrorKind::OutOfRange { have, want } => {
+                write!(
+                    f,
+                    "RangedRepeats out of bounds: expected {want}, requested {have} at {:?}",
                     OptionPP(&self.at.as_ref().map(|s| s.span().start()))
                 )
             }

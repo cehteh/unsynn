@@ -431,9 +431,12 @@ impl<T: Parse, D: Parse, const MIN: usize, const MAX: usize> RangedRepeats
 {
     fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
         const { assert!(MIN <= MAX) };
-        // PLANNED: maybe Error here, needs a new OutOfRange error code
-        assert!(MIN <= min);
-        assert!(MAX >= max);
+        if min < MIN {
+            Error::out_of_range::<MIN, _>(min, tokens.clone().next(), tokens)?;
+        }
+        if max > MAX {
+            Error::out_of_range::<MAX, _>(max, tokens.clone().next(), tokens)?;
+        }
         let mut output = Vec::with_capacity(min);
         let mut at = tokens.clone().next();
         for _ in 0..max {
@@ -466,16 +469,18 @@ impl<T: Parse, D: Parse, const MIN: usize, const MAX: usize> RangedRepeats
 {
     fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
         const { assert!(MIN <= MAX) };
-        // PLANNED: maybe Error here, needs a new OutOfRange error code
-        assert!(MIN <= min);
-        assert!(MAX >= max);
+        if min < MIN {
+            Error::out_of_range::<MIN, _>(min, tokens.clone().next(), tokens)?;
+        }
+        if max > MAX {
+            Error::out_of_range::<MAX, _>(max, tokens.clone().next(), tokens)?;
+        }
         let mut output = Vec::with_capacity(min);
         let mut at = tokens.clone().next();
         for _ in 0..max {
             at = tokens.clone().next();
             if let Ok(delimited) = Delimited::<T, D>::parse(tokens) {
                 if delimited.delimiter.is_none() {
-                    // PLANNED: better error here
                     return Error::other(at, tokens, "missing mandatory delimiter".to_string());
                 }
                 output.push(delimited);
@@ -501,9 +506,12 @@ impl<T: Parse + ToTokens, D: Parse, const MIN: usize, const MAX: usize> RangedRe
 {
     fn parse_repeats(tokens: &mut TokenIter, min: usize, max: usize) -> Result<Self> {
         const { assert!(MIN <= MAX) };
-        // PLANNED: maybe Error here, needs a new OutOfRange error code
-        assert!(MIN <= min);
-        assert!(MAX >= max);
+        if min < MIN {
+            Error::out_of_range::<MIN, _>(min, tokens.clone().next(), tokens)?;
+        }
+        if max > MAX {
+            Error::out_of_range::<MAX, _>(max, tokens.clone().next(), tokens)?;
+        }
         let mut output = Vec::with_capacity(min);
         let mut at = tokens.clone().next();
         for _ in 0..max {
