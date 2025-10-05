@@ -22,17 +22,34 @@
 ###  - The main branch can be named 'main' or 'master'
 ###  - Development branches matching 'devel' 'devel-*' or 'devel/*'
 ###
-### The worktree tracks its state in a local git config:
+### The worktree tracks its state in a local git config bar.release.state:
 ###  - start:
 ###    The worktree is created but not tested yet.
 ###  - tested:
-###    All test passed
+###    All test passed.
 ###  - ready:
 ###    The worktree/branch is ready for publishing
 ###  - published:
 ###    upload succeeded.
 ###  - done:
-###    The release finished
+###    The release finished.
+###
+### Further following git config variables are set:
+###  - bar.release.startbranch:
+###    Branch this release initiated from (usually main or devel).
+###  - bar.release.version:
+###    The (semver) version of this release.
+###
+### Release Configuration and Workflow
+###
+# ## rule --disjunct release_generate_version_hook: -- false
+
+###
+###
+###
+###
+
+require git_lib semver_lib
 
 # PLANNED: basedir for release worktrees etc
 export RELEASE_BRANCH_DELIMITER="${RELEASE_BRANCH_DELIMITER:--}" ## The prefix for release branches, should be "-" or "/"
@@ -50,8 +67,8 @@ function release_abort # [release] - A release that is not published yet can be 
     if [[ -z "$release" ]]; then
         # shellcheck disable=2155
         local branch="$(git_branch_name)"
-        if [[ "$branch" = 'release-'* ]]; then
-            release="${branch#release-}"
+        if [[ "$branch" = "release$RELEASE_BRANCH_DELIMITER"* ]]; then
+            release="${branch#release"$RELEASE_BRANCH_DELIMITER"}"
         else
             error "no release given and not in a release branch"
             return 1
@@ -68,7 +85,7 @@ function release_abort # [release] - A release that is not published yet can be 
     # shellcheck disable=2155
     local state="$(git --git-dir="$worktree_dir/.git" config --get bar.release.state)"
 
-    # can only abort started or tested releases. Any further state is already committed/merged/published.
+    # can only abort started or ready states. Any further state is already committed/merged/published.
     if [[ "$state" =~ ^start|tested$ ]]; then
         info "aborting $release"
         cd "$worktree_main" || return 1
@@ -86,9 +103,9 @@ function release_start
      local startbranch
      startbranch="$(git_branch_name)"
      local version="${1:-auto}"
-     [[ "$version" != [0-9]* ]] && version="$(rule_eval release_generate_version_hook "$version")"
+     [[ "$version" != [0-9]* ]] && version="$(rule_eval release_generate_version "$version")"
      semver_validate "$version" || {
-         error "not a valid semver: $version"
+         error "not a valid semver: ${version:-<no version given>}"
          return 1
      }
      (
@@ -96,10 +113,17 @@ function release_start
              error "failed to create worktree for $version"
              return 1
          }
-         release_startbranch_set "$startbranch"
+
+         git config set --worktree bar.release.startbranch "$startbranch"
+         git config set --worktree bar.release.version "$version"
          release_state_set start
          rule_eval release "$version"
      )
+}
+
+function release_version
+{
+    git config get --worktree bar.release.version
 }
 
 # create branch/worktree for the release
@@ -131,12 +155,12 @@ rule release: --conclusive is_git_devel_branch? '!git_is_ancestor main master' -
      false
 '
 rule release: --conclusive is_git_devel_branch? -- '
-     release_start $RULE_ARGS
+     release_start "${RULE_ARGS[@]}"
 '
 
 # main branch must be clean
 rule release: --conclusive is_git_main_branch? git_is_clean -- '
-     release_start $RULE_ARGS
+     release_start "${RULE_ARGS[@]}"
 '
 
 rule release_pending: is_git_release_branch 'release_state_matches !done'
@@ -160,16 +184,11 @@ rule release: 'release_state_matches? published done' -- '
 '
 
 # The state machine doing the actual (restartable) release:
-rule release: 'release_state_matches? start' release_prepare release_tests 'release_state_set tested'
+rule release: 'release_state_matches? start' release_prepare release_changelog release_tests 'release_state_set tested'
 rule release: 'release_state_matches? tested' release_commit git_is_clean 'release_state_set ready'
 rule release: 'release_state_matches? ready' release_publish 'release_state_set published'
 rule release: 'release_state_matches? published' release_postprocess 'release_state_set done'
 rule release: 'release_state_matches? done' release_cleanup~
-
-function release_startbranch_set # stores the branch name from where the release was started
-{
-     git config set --worktree bar.release.startbranch "$1"
-}
 
 function release_state_set # <state> - sets the release state
 {

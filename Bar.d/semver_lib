@@ -9,11 +9,11 @@
 function semver_parse ## <semver> [major [minor [patch [prerelease [build]]]]] - parses semver into the provided variables
 {
     if [[ "$1" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)((-.*)*)((\+.*)*)$ ]]; then
-        iset "${2:-}" = "${BASH_REMATCH[1]}"
-        iset "${3:-}" = "${BASH_REMATCH[2]}"
-        iset "${4:-}" = "${BASH_REMATCH[3]}"
-        iset "${5:-}" = "${BASH_REMATCH[4]}"
-        iset "${6:-}" = "${BASH_REMATCH[6]}"
+        iset "${2:-}" "${BASH_REMATCH[1]}"
+        iset "${3:-}" "${BASH_REMATCH[2]}"
+        iset "${4:-}" "${BASH_REMATCH[3]}"
+        iset "${5:-}" "${BASH_REMATCH[4]}"
+        iset "${6:-}" "${BASH_REMATCH[6]}"
         return 0
     else
         return 1
@@ -53,12 +53,25 @@ function semver_majorminor ## <version> - shortens a semver to major.minor
     echo "$major.$minor"
 }
 
-function semver_increment ## <version> <major|minor|patch> - Increment selected part
+function semver_increment ## <version> <release|major|majorpre1x|minor|patch> - Increment selected part
 {
+    ## 'release' strips any 'prerelease' part
+    ## 'majorpre1x' increments the minor part on a 0.x version
     local major minor patch prerelease build
     semver_parse "$1" major minor patch prerelease build || return 1
 
-    case "$2" in
+    local level="$2"
+    if [[ "$level" = 'majorpre1x' ]]; then
+        if [[ "$major" = 0 ]]; then
+            level="minor"
+        else
+            level="major"
+        fi
+    fi
+
+    # PLANNED: prerelease pre alpha beta
+
+    case "$level" in
     release) # strips the prerelease
         [[ -n "$prerelease" ]] || {
             error "can't strip prerelease from $1"
@@ -91,7 +104,7 @@ function semver_increment ## <version> <major|minor|patch> - Increment selected 
         ((patch++))
         ;;
     *)
-        error "semver_increment: unknown part $2"
+        error "semver_increment: unknown part $level"
         return 1
         ;;
     esac
@@ -101,23 +114,23 @@ function semver_increment ## <version> <major|minor|patch> - Increment selected 
 
 function semver_cmp ## <a> <b> - comparing 'a' with 'b', prints 'lt', 'eq' or 'gt'
 {
-    local major minor patch prerelease
-    semver_parse "$1" major minor patch prerelease || return 1
+    local major_a minor_a patch_a prerelease_a
+    semver_parse "$1" major_a minor_a patch_a prerelease_a || return 1
 
-    local major_a="$major" minor_a="$minor" patch_a="$patch" prerelease_a="$prerelease"
-    semver_parse "$2" || return 1
+    local major_b minor_b patch_b prerelease_b
+    semver_parse "$2" major_b minor_b patch_b prerelease_b || return 1
 
-    if (( major_a < major )); then echo "lt"; return; fi
-    if (( major_a > major )); then echo "gt"; return; fi
-    if (( minor_a < minor )); then echo "lt"; return; fi
-    if (( minor_a > minor )); then echo "gt"; return; fi
-    if (( patch_a < patch )); then echo "lt"; return; fi
-    if (( patch_a > patch )); then echo "gt"; return; fi
+    if (( major_a < major_b )); then echo "lt"; return; fi
+    if (( major_a > major_b )); then echo "gt"; return; fi
+    if (( minor_a < minor_b )); then echo "lt"; return; fi
+    if (( minor_a > minor_b )); then echo "gt"; return; fi
+    if (( patch_a < patch_b )); then echo "lt"; return; fi
+    if (( patch_a > patch_b )); then echo "gt"; return; fi
 
-    if [[ -n "$prerelease_a" && -z "$prerelease" ]]; then echo "lt"; return; fi
-    if [[ -z "$prerelease_a" && -n "$prerelease" ]]; then echo "gt"; return; fi
-    if [[ "$prerelease_a" < "$prerelease" ]]; then echo "lt"; return; fi
-    if [[ "$prerelease_a" > "$prerelease" ]]; then echo "gt"; return; fi
+    if [[ -n "$prerelease_a" && -z "$prerelease_b" ]]; then echo "lt"; return; fi
+    if [[ -z "$prerelease_a" && -n "$prerelease_b" ]]; then echo "gt"; return; fi
+    if [[ "$prerelease_a" < "$prerelease_b" ]]; then echo "lt"; return; fi
+    if [[ "$prerelease_a" > "$prerelease_b" ]]; then echo "gt"; return; fi
 
     echo "eq"
 }

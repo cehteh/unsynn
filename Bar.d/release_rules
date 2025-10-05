@@ -3,11 +3,13 @@
 
 ### The rules called by the release rule
 
-## Generate changelog an other versioned artifacts, update manifest, bump versions and so on.
+## Update manifest, bump versions, generate changelog an other versioned artifacts etc..
 ## Should leave the tree in a uncommited state. Note that 'build_versioned_artifacts' is
 ## already a dependency here.
 rule release_prepare: -- debug "Preparing release ..."
-rule release_prepare: build_versioned_artifacts
+
+rule release_changelog: -- debug "Generating changelog ..."
+rule release_changelog: build_versioned_artifacts
 
 ## All tests and lints to run for a software release.
 rule release_tests: -- debug "Running release tests..."
@@ -30,4 +32,7 @@ rule release_cleanup: -- debug "Running release cleanup..."
 ## digit or was not given. Other modules should plug in here. Names are 'auto', 'major',
 ## 'minor', 'patch'. Custom rules may support more names such as 'prerelease', 'alpha', 'beta'
 ## and so on. 'auto' is the default for 'release'.
-rule --disjunct release_generate_version_hook: -- false
+rule --disjunct release_generate_version: -- false
+
+## Query the current version of this project.
+rule --disjunct release_current_version: -- false

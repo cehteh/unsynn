@@ -108,17 +108,14 @@ rule test_integrations: build_integration_tests -- debug "Running integration te
 ## normal workflow rules and include them on demand.
 rule test_expensive: -- debug "Running expensive tests..."
 
+## Runs the 'release_tests' in a testdir. Uses the current index (staged or last commit) This
+## is not a full release test as it wont attempt to bump version and does not generate
+## changelogs etc.
+rule testrelease: testdir_enter release_tests
+
 ## Running benchmarks. This does not include building benchmarks, see the 'bench' rule.
 rule benchmark: -- debug "Running benchmarks..."
 
-# Maintenance and Configuration targets
-# The actual interpretation what these rules do is up to the rulefile author.
-## Make a patch release.
-rule release_patch: -- debug "Making patch release"
-## Make a minor release.
-rule release_minor: -- debug "Making minor release"
-## Make a major release.
-rule release_major: -- debug "Making major release"
 ## Deploy the project to some server or similar.
 rule deploy: -- debug "Deploying project"
 # TODO: rule deploy_staging: -- debug "Deploying project"
