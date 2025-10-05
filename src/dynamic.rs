@@ -11,8 +11,16 @@ use std::rc::Rc;
 // Planned: SharedDedup: -> global hashmap of all entities with the same content. allows replacing variables etc
 
 /// Trait alias for any type that can be used in dynamic `ToTokens` contexts.
-pub trait DynamicTokens: Any + ToTokens + std::fmt::Debug {}
-impl<T: Any + ToTokens + std::fmt::Debug> DynamicTokens for T {}
+pub trait DynamicTokens: Any + ToTokens + std::fmt::Debug {
+    /// Upcasts `&DynamicTokens` to `&dyn Any`. This allows us to stay backward compatible with older rust.
+    /// Rust 1.86 implements upcast coercion.
+    fn as_any(&self) -> &dyn Any;
+}
+impl<T: Any + ToTokens + std::fmt::Debug> DynamicTokens for T {
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
 
 /// Parses a `T` (default: `Nothing`). Allows one to replace it at runtime, after parsing with
 /// anything else implementing `ToTokens`. This is backed by a `Rc`. One can replace any
@@ -63,7 +71,8 @@ impl<T> DynNode<T> {
     #[must_use]
     pub fn downcast_ref<U: DynamicTokens>(&self) -> Option<Ref<'_, U>> {
         Ref::filter_map(self.0.borrow(), |boxed| {
-            (boxed.as_ref() as &dyn Any).downcast_ref::<U>()
+            boxed.as_any().downcast_ref::<U>()
+            // for rust 1.86+ we could use (boxed.as_ref() as &dyn Any).downcast_ref::<U>()
         })
         .ok()
     }
