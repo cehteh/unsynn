@@ -536,6 +536,7 @@ impl Parser for NonParseable {
 
 #[cfg(feature = "nonparseable")]
 impl ToTokens for NonParseable {
+    #[mutants::skip]
     #[inline]
     fn to_tokens(&self, _tokens: &mut TokenStream) {
         unimplemented!("`NonParseable` can not be converted to tokens")

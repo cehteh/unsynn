@@ -147,15 +147,92 @@ fn test_lazy_vec_ranged_repeats() {
 
 #[test]
 fn test_delimited_vec_ranged_repeats() {
-    let mut token_iter = "a, b, c".to_token_iter();
+    let token_iter = "a, b, c".to_token_iter();
+    let token_iter_err = "a,".to_token_iter();
 
     // Test valid case
-    let result = DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter, 2, 4).unwrap();
+    let result =
+        DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter.clone(), 2, 4).unwrap();
     assert_eq!(result.len(), 3);
 
     // Test error case for too few elements
-    let mut token_iter = "a,".to_token_iter();
-    assert!(DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter, 2, 4).is_err());
+    assert!(
+        DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter_err.clone(), 2, 4).is_err()
+    );
+
+    // Test valid case
+    let result =
+        DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter.clone(), 2, 4).unwrap();
+    assert_eq!(result.len(), 3);
+
+    // Test error case for too few elements
+    assert!(
+        DelimitedVec::<Ident, Comma>::parse_repeats(&mut token_iter_err.clone(), 2, 4).is_err()
+    );
+
+    // Test valid case
+    let result = DelimitedVec::<Ident, Comma, TrailingDelimiter::Forbidden>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap();
+    assert_eq!(result.len(), 3);
+
+    // Test valid case
+    let token_iter = "a, b, c,".to_token_iter();
+    let result = DelimitedVec::<Ident, Comma, TrailingDelimiter::Mandatory>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap();
+    assert_eq!(result.len(), 3);
+}
+
+#[test]
+fn test_delimited_vec_ranged_outofrange() {
+    let token_iter = "a, b, c".to_token_iter();
+
+    let result =
+        AtLeast::<3, Ident, Comma>::parse_repeats(&mut token_iter.clone(), 2, 4).unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
+
+    let result =
+        AtMost::<3, Ident, Comma>::parse_repeats(&mut token_iter.clone(), 2, 4).unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
+
+    let result = AtLeast::<3, Ident, Comma, TrailingDelimiter::Forbidden>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
+
+    let result = AtMost::<3, Ident, Comma, TrailingDelimiter::Forbidden>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
+
+    let result = AtLeast::<3, Ident, Comma, TrailingDelimiter::Mandatory>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
+
+    let result = AtMost::<3, Ident, Comma, TrailingDelimiter::Mandatory>::parse_repeats(
+        &mut token_iter.clone(),
+        2,
+        4,
+    )
+    .unwrap_err();
+    assert!(matches!(result.kind, ErrorKind::OutOfRange { .. }));
 }
 
 #[test]
