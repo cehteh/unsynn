@@ -69,7 +69,9 @@ rule release_current_version: is_cargo_project? 'is_cargo_tool_installed metadat
      cargo metadata --no-deps --format-version 1 | jq -r ".packages[0].version"
 '
 
-rule release_prepare: is_cargo_project? 'is_cargo_tool_installed set-version' -- '
+rule release_prepare: is_cargo_project? 'is_cargo_tool_installed set-version' 'release_state_matches start' -- '
      cargo set-version $(release_version)
 '
 
+## Push a software release to crates.io (or whatever registry is configured).
+rule release_publish: is_cargo_project? cargo_publish

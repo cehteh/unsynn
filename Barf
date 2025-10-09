@@ -42,7 +42,6 @@ rule dwim: !git_is_clean fmt fix fastchk
 # 
 # rule up-rebase: -- note "UPMERGE!"
 
-
 # rules using this should be responsible to do only work that is necessary.
 rule PREPROCESS: fetch_resources build_assets
 
@@ -51,8 +50,12 @@ rule pre-commit: is_git_release_branch? release_commit
 rule pre-merge-commit: is_git_release_branch? release_commit
 rule commit-msg: is_git_release_branch? release_commit_results
 
-rule release_commit: main_commit 'memodb_schedule bench'
-rule release_commit_results: main_commit_results 'memodb_result bench'
+# Rules for making a new release
+# TODO: release_prepare: when we have a major release then we may allow bumping the MSRV
+rule release_tests: audit cargo_semver_checks test_expensive
+rule release_preprocess: release_as_majorminor
+#TODO: rule release_postprocess: my_release_postprocess
+#rule release_cleanup: clean
 
 # commits and merges to the main branch
 rule pre-commit: is_git_main_branch? main_commit
