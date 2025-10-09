@@ -3,7 +3,7 @@
 use crate::{IParse, Ident, ToTokens};
 
 #[cfg(feature = "hash_keywords")]
-use fxhash::FxHashSet;
+use rustc_hash::FxHashSet;
 
 // Arbitrarily chosen based on guessed usage.  Profiling this wont make much sense because the
 // actual kind and usage of keywords in the parsed source code will make a difference in

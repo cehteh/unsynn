@@ -17,12 +17,12 @@ include = ["src/**/*", "LICENSE-*", "README.md", "ROADMAP.md", "COOKBOOK.md", "C
 mutants = "0.0.3"
 proc-macro2 = { version = "1.0.81", features = ["proc-macro", "span-locations"]}
 shadow_counted = "0.4.0"
-fxhash = { version = "0.2.1", optional = true }
+rustc-hash = { version = "2.1.1", optional = true }
 quote = { version = "1.0", optional = true }
 
 [features]
 default = ["hash_keywords", "docgen", "nonparseable", "trait_methods_track_caller"]
-hash_keywords = ["dep:fxhash"]
+hash_keywords = ["dep:rustc-hash"]
 nonparseable = []
 docgen = []
 trait_methods_track_caller = []
