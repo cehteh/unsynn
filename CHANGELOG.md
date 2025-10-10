@@ -2,7 +2,7 @@
 
 All notable changes to unsynn will be documented in this file.
 
-## *unreleased*
+## *0.2.0* - 2025-10-10
 
 ### ✨ New Features
 
@@ -29,6 +29,16 @@ All notable changes to unsynn will be documented in this file.
 - Add format_ident! format_literal! macros [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/254f9b27335e7c08ba56fba0fa5acac2e2095bf9)]
 
 - CHANGELOG support with git-cliff [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/2f4b3c4c30dd8fa524fc12dbc5935d9fb5e68491)]
+
+- Allow `impl Marker for A, B, C;` in unsynn! [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/0556b306008d5eaa88482c4a343a9603d33287bc)]
+
+- NonParseable type and feature flag for diagnostics [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/a9bc4869c9aadeb8526e9ab77b70a4f34565c7fe)]
+
+- Limited lifetime support in generic bounds [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/f4fd225227714f561267e11d60e11e2309cd6cc5)]
+
+- Types Replace&lt;T, U&gt; and AsDefault&lt;T&gt; [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/a331d0ed429ff655b5dee2f5fc93c6e2b2ec3c7b)]
+
+- DynNode lets one modify an AST after parsing. [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/bbc8478a534c0acd16566d86129721b326ea2bd2)]
 
 
 ### ✨ Extended Features
@@ -89,6 +99,14 @@ All notable changes to unsynn will be documented in this file.
 
 - Impl&lt;T&gt; From&lt;IntoIdent&lt;T&gt;&gt; for Ident [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/bfe2ebc7873b9b9cce2e0d96c8e6b184dabc747c)]
 
+- Trait_methods_track_caller feature [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/f37193bc0fe43f1910d0bc59a100e640d1bca566)]
+
+- Allow `pub trait {}` blocks [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/b8af2e24004a7e4746dfbfd923f677bf55b3c390)]
+
+- Common attributes for trait {} declarations [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/299971ca4426abd0e2d56bdf14341231a443f4c1)]
+
+- OutOfRange errro for RangedRepeats [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/15d89c77d9572a6c4fc35b672a5ce96f71c3327e)]
+
 
 ### 🪳 Bug Fixes
 
@@ -100,6 +118,8 @@ All notable changes to unsynn will be documented in this file.
 
 - Some lints that triggered with recent rust [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/e9fb40053aba4af4b81cc56093a37ee6e7c0586c)]
 
+- RefineErr, ToTokens, Parse must be in scope in macro fns [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/e9d3edc9b4735eacf6dd592739cc3874d9601172)]
+
 
 ### 🔥 Breaking Changes
 
@@ -110,6 +130,8 @@ All notable changes to unsynn will be documented in this file.
 - Make the presence of T in TokenStreamUntil&lt;T&gt; mandatory [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/203c16ea953487b2266582f5ddf8182c83c27c42)]
 
 - IntoTokenStream::from() is infallible [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/c11d1b9a1420934e209dd3e41f24fb9f0dfd4787)]
+
+- Consolidate DelimitedVec and Repeats [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/288173cd3052b6338233b03e1969b11e41ec2c1a)]
 
 
 ### 📚 Documentation
@@ -131,6 +153,8 @@ All notable changes to unsynn will be documented in this file.
 - Fixes/wording [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/a6d23fb30fd1acb71f5d3fc44803df6bcda095c4)]
 
 - Reorganize docs, move COOKBOOK away from Parse, behind README [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/758b77232827482ae693855d7323c43767ff5de4)]
+
+- Minor clarifications [[commit](https://seed.pipapo.org/nodes/seed.pipapo.org/rad:z39WbeupErKS8TwbDS5yU8eZSa3C/commits/d6208c305a1b623414c06e73819eac56e86a895e)]
 
 
 ## *0.1.1* - 2025-05-10
